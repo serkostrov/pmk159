@@ -145,7 +145,8 @@ export class ExportService {
   }
 
   private dataOf(act: Act, object: ObjectRow | null): Record<string, string> {
-    const date = isoDate(act.startDate ?? act.endDate);
+    // Дата акта — окончание работ, как «Дата АОСР» у заказчика
+    const date = isoDate(act.endDate) ?? isoDate(act.startDate);
     const rep = (role: string) => this.representative(object, role, date);
     const customer = rep('customer_control');
     const builder = rep('builder');

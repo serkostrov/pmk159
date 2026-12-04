@@ -4,6 +4,7 @@ export * from './common.js';
 export * from './directory.js';
 export * from './export.js';
 export * from './imports.js';
+export * from './journal.js';
 export * from './quality.js';
 export * from './reference.js';
 export * from './rules.js';

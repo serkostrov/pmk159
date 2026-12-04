@@ -11,6 +11,7 @@ export * from './dates.js';
 export * from './docx-template.js';
 export * from './grid.js';
 export * from './header.js';
+export * from './journal.js';
 export * from './profile.js';
 export * from './quality.js';
 export * from './reference.js';

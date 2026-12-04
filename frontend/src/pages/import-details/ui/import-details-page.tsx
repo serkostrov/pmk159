@@ -34,6 +34,8 @@ import { PageLoader } from '@/shared/ui/page-loader';
 import { SimpleSelect } from '@/shared/ui/simple-select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { ActsList } from './acts-list';
+import { JournalTab } from './journal-tab';
+import { RegistryTab } from './registry-tab';
 
 const KIND_LABEL: Record<ImportedPositionDto['kind'], string> = {
   work: 'Работа',
@@ -260,6 +262,8 @@ export function ImportDetailsPage() {
       <Tabs defaultValue="acts">
         <TabsList>
           <TabsTrigger value="acts">Акты АОСР</TabsTrigger>
+          <TabsTrigger value="journal">Журнал работ</TabsTrigger>
+          <TabsTrigger value="registry">Реестр ИД</TabsTrigger>
           <TabsTrigger value="positions">Позиции</TabsTrigger>
         </TabsList>
         <TabsContent value="acts">
@@ -268,6 +272,12 @@ export function ImportDetailsPage() {
             periodFrom={parseDateRu(data.meta.periodFrom)}
             periodTo={parseDateRu(data.meta.periodTo)}
           />
+        </TabsContent>
+        <TabsContent value="journal">
+          <JournalTab importId={data.id} />
+        </TabsContent>
+        <TabsContent value="registry">
+          <RegistryTab importId={data.id} />
         </TabsContent>
         <TabsContent value="positions">
           <div className="space-y-2">
