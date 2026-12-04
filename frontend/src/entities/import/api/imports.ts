@@ -1,0 +1,40 @@
+import type { ImportDetails, ImportListItem, ImportPayload } from '@contracts';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { http } from '@/shared/api/http';
+
+export const importsKey = ['imports'] as const;
+
+export function useImports() {
+  return useQuery({
+    queryKey: importsKey,
+    queryFn: () => http<ImportListItem[]>('/imports'),
+  });
+}
+
+export function useImport(id: string) {
+  return useQuery({
+    queryKey: [...importsKey, id],
+    queryFn: () => http<ImportDetails>(`/imports/${id}`),
+    enabled: Boolean(id),
+  });
+}
+
+export type SaveImportVars = { file: File; payload: ImportPayload };
+
+/** Файл и разметка одним запросом: сервер повторно разбирает файл с правками пользователя. */
+export function useSaveImport() {
+  return useMutation({
+    mutationFn: async ({ file, payload }: SaveImportVars) => {
+      const form = new FormData();
+      form.set('file', file);
+      form.set('payload', JSON.stringify(payload));
+      return http<ImportDetails>('/imports', { method: 'POST', body: form });
+    },
+  });
+}
+
+export function useDeleteImport() {
+  return useMutation({
+    mutationFn: (id: string) => http<void>(`/imports/${id}`, { method: 'DELETE' }),
+  });
+}

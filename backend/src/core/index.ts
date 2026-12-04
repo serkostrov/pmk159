@@ -6,5 +6,6 @@ export * from './analyze.js';
 export * from './columns.js';
 export * from './grid.js';
 export * from './header.js';
+export * from './profile.js';
 export * from './roles.js';
 export * from './rows.js';

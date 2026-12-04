@@ -12,6 +12,10 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
   return lazy<ComponentType>(() => load().then((m) => ({ default: m[name] })));
 }
 
+const ImportsPage = page(() => import('@/pages/imports'), 'ImportsPage');
+const ImportNewPage = page(() => import('@/pages/import-new'), 'ImportNewPage');
+const ImportDetailsPage = page(() => import('@/pages/import-details'), 'ImportDetailsPage');
+const ProfilesPage = page(() => import('@/pages/profiles'), 'ProfilesPage');
 const ObjectsPage = page(() => import('@/pages/objects'), 'ObjectsPage');
 
 function Lazy({ children }: { children: ReactNode }) {
@@ -34,6 +38,38 @@ export const router = createBrowserRouter([
         children: [
           {
             index: true,
+            element: (
+              <Lazy>
+                <ImportsPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'imports/new',
+            element: (
+              <Lazy>
+                <ImportNewPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'imports/:id',
+            element: (
+              <Lazy>
+                <ImportDetailsPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'profiles',
+            element: (
+              <Lazy>
+                <ProfilesPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'objects',
             element: (
               <Lazy>
                 <ObjectsPage />

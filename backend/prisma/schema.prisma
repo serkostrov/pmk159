@@ -44,3 +44,93 @@ model Session {
 
   @@index([userId])
 }
+
+/// Загруженная смета или КС-2: файл на диске + разобранные позиции (этап 1).
+model Import {
+  id         String @id @default(uuid()) @db.Uuid
+  fileName   String
+  /// Ключ файла в FilesService (`imports/<uuid>`)
+  fileKey    String
+  fileSize   Int
+  /// ks2 | estimate | unknown
+  kind       String
+  /// Лист, с которого разобраны позиции
+  sheetName  String
+  sheetNames Json
+  header     Json
+  mapping    Json
+  /// Уверенность автоопределения по ролям колонок
+  confidence Json
+  /// Ручные типы строк: номер строки → тип
+  rowOverrides Json
+  /// Отпечаток формата (нормализованные заголовки колонок)
+  fingerprint String
+  meta       Json
+  checks     Json
+
+  positionsCount Int
+  works          Int @default(0)
+  corrections    Int @default(0)
+  materials      Int @default(0)
+  negative       Int @default(0)
+  sections       Int @default(0)
+  costSum        Float?
+  totalLabel     String?
+  totalValue     Float?
+
+  profileId String?       @db.Uuid
+  profile   ImportProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  positions ImportPosition[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([createdAt])
+  @@index([fingerprint])
+}
+
+/// Позиция сметы / КС-2 после разбора. Строка файла сохраняется для сверки.
+model ImportPosition {
+  id        String @id @default(uuid()) @db.Uuid
+  importId  String @db.Uuid
+  import    Import @relation(fields: [importId], references: [id], onDelete: Cascade)
+  row       Int
+  kind      String
+  seq       String?
+  pos       String?
+  name      String
+  code      String
+  codeNote  String?
+  unit      String
+  qty       Float?
+  price     Float?
+  cost      Float?
+  section   String?
+  subsection String?
+  notes     String[] @default([])
+  /// negative — материал с отрицательным количеством (замена), в акты не идёт
+  excluded  String?
+
+  @@index([importId, row])
+}
+
+/// Профиль разметки: запоминается по отпечатку формата, повторная загрузка — без правок.
+model ImportProfile {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  sheetName   String
+  fingerprint String
+  /// Шапка таблицы и `headerAnchor` — где её нашло автоопределение в исходном файле:
+  /// в новом файле шапка сдвигается вместе с найденным заголовком
+  header       Json
+  headerAnchor Int  @default(0)
+  mapping      Json
+  /// Правила строк `[{ text, kind }]`: тип строки по началу её текста (номера строк у файлов разные)
+  rowRules     Json @default("[]")
+  imports      Import[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([fingerprint, sheetName])
+  @@index([updatedAt])
+}

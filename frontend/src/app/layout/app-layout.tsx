@@ -4,12 +4,22 @@ import { useCurrentUser, useLogout } from '@/entities/session';
 import { ThemeToggle } from '@/features/theme-toggle';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
-import { Building2, type IconComponent, LogOut } from '@/shared/ui/icons';
+import {
+  BookOpen,
+  Building2,
+  FileSpreadsheet,
+  type IconComponent,
+  LogOut,
+} from '@/shared/ui/icons';
 import { Logo } from '@/shared/ui/logo';
 
 type NavItem = { to: string; label: string; icon: IconComponent };
 
-const NAV: NavItem[] = [{ to: '/', label: 'Объекты', icon: Building2 }];
+const NAV: NavItem[] = [
+  { to: '/', label: 'Импорты', icon: FileSpreadsheet },
+  { to: '/profiles', label: 'Профили разметки', icon: BookOpen },
+  { to: '/objects', label: 'Объекты', icon: Building2 },
+];
 
 /**
  * Каркас: боковое меню на десктопе, шапка на узком экране. Инженер ПТО работает за

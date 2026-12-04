@@ -11,7 +11,7 @@ import {
 } from './columns.js';
 import { cellNumber, cellText, firstLine, type Grid, type Workbook } from './grid.js';
 import { columnTitles, detectHeader, type HeaderInfo } from './header.js';
-import { REQUIRED_ROLES } from './roles.js';
+import { type ColumnRole, REQUIRED_ROLES } from './roles.js';
 import {
   classifyRows,
   extractPositions,
@@ -51,7 +51,7 @@ export type ImportChecks = {
   /** Позиции без единицы измерения или количества */
   incompleteRows: number[];
   /** Обязательные роли, для которых не выбрана колонка */
-  missingRoles: string[];
+  missingRoles: ColumnRole[];
   /** Роли с низкой уверенностью автоопределения — подсветить на экране */
   lowConfidence: string[];
 };
