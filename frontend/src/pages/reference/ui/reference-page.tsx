@@ -1,19 +1,43 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
-import { useReferenceCompare, useReferenceQuarters, useReferenceWorks } from '@/entities/reference';
+import { Link, useSearchParams } from 'react-router';
+import {
+  useReferenceCompare,
+  useReferenceQuarters,
+  useReferenceUnits,
+  useReferenceWorksPage,
+} from '@/entities/reference';
 import { apiUrl } from '@/shared/api/http';
+import { useListParams } from '@/shared/lib/use-list-params';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { DataList } from '@/shared/ui/data-list';
 import { Download, Plus } from '@/shared/ui/icons';
+import { FilterSelect, ListToolbar, NothingFound } from '@/shared/ui/list-toolbar';
 import { SimpleSelect } from '@/shared/ui/simple-select';
 
 /** База «Трансмет»: эталонные названия п.1 по кварталам, экспорт и сравнение. */
 export function ReferencePage() {
   const quarters = useReferenceQuarters();
-  const [quarter, setQuarter] = useState<string | null>(null);
-  const works = useReferenceWorks(quarter);
+  const [params, setParams] = useSearchParams();
+  // Квартал — в адресе; по умолчанию последний загруженный
+  const quarter = params.get('quarter') || quarters.data?.[0]?.quarter || null;
+  const setQuarter = (value: string | null) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set('quarter', value);
+        else next.delete('quarter');
+        // Другой квартал — с первой страницы, единицы у него свои
+        next.delete('page');
+        next.delete('unit');
+        return next;
+      },
+      { replace: true },
+    );
+  const list = useListParams(['unit'], { sort: 'code' });
+  const works = useReferenceWorksPage({ ...list.query, quarter: quarter ?? undefined });
+  const units = useReferenceUnits(quarter);
   const [from, setFrom] = useState<string | null>(null);
   const [to, setTo] = useState<string | null>(null);
   const compare = useReferenceCompare(from, to);
@@ -27,7 +51,7 @@ export function ReferencePage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto min-w-0">
-          <h1 className="text-2xl font-semibold">Трансмет</h1>
+          <h1 className="text-2xl font-bold">Трансмет</h1>
           <p className="text-sm text-muted-foreground">
             Эталонные названия работ для п.1. Материалы, п.7 и этапы из базы не строятся.
           </p>
@@ -40,55 +64,97 @@ export function ReferencePage() {
         </Button>
       </div>
 
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center gap-2">
-          <CardTitle className="text-base">Работы квартала</CardTitle>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <div className="w-64">
-              <SimpleSelect
-                value={quarter}
-                onChange={setQuarter}
-                options={options}
-                placeholder="Выберите квартал"
-                aria-label="Квартал"
-              />
-            </div>
-            {quarter && (
-              <Button variant="outline" asChild>
-                <a href={apiUrl('/reference-works/export', { quarter })}>
-                  <Download />
-                  Excel
-                </a>
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          {/* isLoading, не isPending: без квартала запрос выключен и isPending не снимается */}
-          {works.isLoading ? (
-            <p className="text-sm text-muted-foreground">Загружаю…</p>
-          ) : (
-            <DataList
-              rows={works.data ?? []}
-              rowKey={(row) => row.id}
-              empty={
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                  {quarter
-                    ? 'В квартале нет работ'
-                    : options.length
-                      ? 'Выберите квартал'
-                      : 'База пуста — загрузите квартал кнопкой «Импорт квартала»'}
-                </p>
-              }
-              columns={[
-                { key: 'code', header: 'Код', cell: (row) => row.code || '—' },
-                { key: 'name', header: 'Наименование', mobile: 'title', cell: (row) => row.name },
-                { key: 'unit', header: 'Ед. изм.', cell: (row) => row.unit || '—' },
-              ]}
-            />
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="mr-auto text-lg font-semibold">Работы квартала</h2>
+          <SimpleSelect
+            value={quarter}
+            onChange={setQuarter}
+            options={options}
+            placeholder="Выберите квартал"
+            aria-label="Квартал"
+            className="w-64"
+          />
+          {quarter && (
+            <Button variant="outline" asChild>
+              <a href={apiUrl('/reference-works/export', { quarter })}>
+                <Download />
+                Excel
+              </a>
+            </Button>
           )}
-        </CardContent>
-      </Card>
+        </div>
+
+        {quarter && (
+          <ListToolbar
+            search={{
+              value: list.q,
+              onChange: list.setQ,
+              placeholder: 'Код или наименование',
+              loading: works.isFetching && works.isPlaceholderData,
+            }}
+            filters={
+              <FilterSelect
+                label="Ед. изм."
+                value={list.filters.unit}
+                onChange={(v) => list.setFilter('unit', v)}
+                options={(units.data ?? []).map((u) => ({ value: u, label: u }))}
+              />
+            }
+            active={list.active}
+            onReset={list.reset}
+          />
+        )}
+
+        {/* isLoading, не isPending: без квартала запрос выключен и isPending не снимается */}
+        {quarters.isLoading || works.isLoading ? (
+          <p className="text-sm text-muted-foreground">Загружаю…</p>
+        ) : (
+          <DataList
+            rows={works.data?.items ?? []}
+            rowKey={(row) => row.id}
+            sort={list.sortProps}
+            pagination={list.pageProps(works.data?.total ?? 0)}
+            loading={works.isPlaceholderData}
+            empty={
+              list.active ? (
+                <NothingFound onReset={list.reset} />
+              ) : (
+                <Card>
+                  <CardContent className="py-10 text-center text-sm text-muted-foreground">
+                    {quarter
+                      ? 'В квартале нет работ'
+                      : 'База пуста — загрузите квартал кнопкой «Импорт квартала»'}
+                  </CardContent>
+                </Card>
+              )
+            }
+            columns={[
+              {
+                key: 'code',
+                header: 'Код',
+                sortKey: 'code',
+                className: 'w-40',
+                cell: (row) => <span className="font-mono text-xs">{row.code || '—'}</span>,
+              },
+              {
+                key: 'name',
+                header: 'Наименование',
+                sortKey: 'name',
+                mobile: 'title',
+                cell: (row) => row.name,
+              },
+              {
+                key: 'unit',
+                header: 'Ед. изм.',
+                sortKey: 'unit',
+                className: 'w-28',
+                cell: (row) => row.unit || '—',
+              },
+            ]}
+          />
+        )}
+      </section>
 
       <Card>
         <CardHeader>

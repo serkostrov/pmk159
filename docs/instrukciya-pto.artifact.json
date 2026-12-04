@@ -1,0 +1,8 @@
+{
+  "output": "instrukciya-pto.docx",
+  "source": "instrukciya-pto.build.cjs",
+  "skill": "word",
+  "assets": [],
+  "build": "multitool-node instrukciya-pto.build.cjs",
+  "verify": "multitool-node --skill word verify.cjs instrukciya-pto.docx"
+}

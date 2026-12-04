@@ -1,10 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { contains, nullsLast, orderBy, pageArgs, paged, words } from '../../common/list.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import {
   type ObjectDetails,
   type ObjectInput,
   type ObjectListItem,
+  type ObjectListQuery,
   type ObjectRepresentativesUpdate,
+  type Page,
   REPRESENTATIVE_ROLE_LABELS,
   REPRESENTATIVE_ROLES,
   type RepresentativeRole,
@@ -15,6 +18,7 @@ import type {
   Import,
   ObjectRepresentative,
   Organization,
+  Prisma,
   Representative,
   RepresentativeDocument,
 } from '../../generated/prisma/client.js';
@@ -139,6 +143,19 @@ const toDetails = (row: ObjectRow): ObjectDetails => ({
   warnings: warningsOf(row),
 });
 
+const listInclude = { _count: { select: { imports: true, acts: true } } } as const;
+
+const listItemOf = (row: ConstructionObject & { _count: { imports: number; acts: number } }) =>
+  toListItem({
+    ...row,
+    customer: null,
+    generalContractor: null,
+    contractor: null,
+    designer: null,
+    representatives: [],
+    imports: [],
+  });
+
 @Injectable()
 export class ObjectsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -146,18 +163,46 @@ export class ObjectsService {
   async list(): Promise<ObjectListItem[]> {
     const rows = await this.prisma.constructionObject.findMany({
       orderBy: { updatedAt: 'desc' },
-      include: { _count: { select: { imports: true, acts: true } } },
+      include: listInclude,
     });
-    return rows.map((row) =>
-      toListItem({
-        ...row,
-        customer: null,
-        generalContractor: null,
-        contractor: null,
-        designer: null,
-        representatives: [],
-        imports: [],
+    return rows.map(listItemOf);
+  }
+
+  /** Страница объектов: поиск по названию, адресу, номеру договора и участникам. */
+  async page(query: ObjectListQuery): Promise<Page<ObjectListItem>> {
+    const org = (w: string) => ({ name: contains(w) });
+    const where: Prisma.ConstructionObjectWhereInput = {
+      institutionType:
+        query.institutionType === 'none' ? null : (query.institutionType ?? undefined),
+      acts:
+        query.acts === 'with' ? { some: {} } : query.acts === 'without' ? { none: {} } : undefined,
+      AND: words(query.q).map((w) => ({
+        OR: [
+          { name: contains(w) },
+          { address: contains(w) },
+          { contractNumber: contains(w) },
+          { customer: org(w) },
+          { generalContractor: org(w) },
+          { contractor: org(w) },
+        ],
+      })),
+    };
+    const sort = query.sort ?? 'updatedAt';
+    const dir = query.dir ?? (sort === 'updatedAt' || sort === 'contractDate' ? 'desc' : 'asc');
+    const order: Prisma.ConstructionObjectOrderByWithRelationInput =
+      sort === 'contractDate' || sort === 'institutionType'
+        ? { [sort]: nullsLast(dir) }
+        : { [sort]: dir };
+    return paged(
+      query,
+      this.prisma.constructionObject.count({ where }),
+      this.prisma.constructionObject.findMany({
+        where,
+        orderBy: orderBy(order, dir) as Prisma.ConstructionObjectOrderByWithRelationInput[],
+        include: listInclude,
+        ...pageArgs(query),
       }),
+      listItemOf,
     );
   }
 

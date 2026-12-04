@@ -4,7 +4,7 @@ import { IMPORT_KIND_LABELS } from '../model/labels';
 
 export function ImportKindBadge({ kind }: { kind: ImportKind }) {
   return (
-    <Badge variant={kind === 'ks2' ? 'default' : kind === 'estimate' ? 'secondary' : 'outline'}>
+    <Badge variant={kind === 'ks2' ? 'info' : kind === 'estimate' ? 'secondary' : 'outline'}>
       {IMPORT_KIND_LABELS[kind]}
     </Badge>
   );

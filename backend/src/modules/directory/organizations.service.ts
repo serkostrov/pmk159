@@ -1,12 +1,15 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { contains, orderBy, pageArgs, paged, words } from '../../common/list.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import type {
   OrganizationDto,
   OrganizationInput,
+  OrganizationListQuery,
   OrganizationsImport,
   OrganizationsImportResult,
+  Page,
 } from '../../contracts/index.js';
-import type { Organization } from '../../generated/prisma/client.js';
+import type { Organization, Prisma } from '../../generated/prisma/client.js';
 
 type Row = Organization & {
   _count: {
@@ -61,6 +64,36 @@ export class OrganizationsService {
       include: countSelect,
     });
     return rows.map(toDto);
+  }
+
+  /** Страница справочника: поиск по названию, ИНН, ОГРН, адресу и СРО; фильтр по роли. */
+  async page(query: OrganizationListQuery): Promise<Page<OrganizationDto>> {
+    const where: Prisma.OrganizationWhereInput = {
+      kind: query.kind,
+      AND: words(query.q).map((w) => ({
+        OR: [
+          { name: contains(w) },
+          { inn: contains(w) },
+          { ogrn: contains(w) },
+          { address: contains(w) },
+          { sro: contains(w) },
+        ],
+      })),
+    };
+    const dir = query.dir ?? (query.sort === 'updatedAt' ? 'desc' : 'asc');
+    const sort = query.sort ?? 'name';
+    const order = sort === 'inn' ? { inn: { sort: dir, nulls: 'last' as const } } : { [sort]: dir };
+    return paged(
+      query,
+      this.prisma.organization.count({ where }),
+      this.prisma.organization.findMany({
+        where,
+        orderBy: orderBy(order as Prisma.OrganizationOrderByWithRelationInput, dir),
+        include: countSelect,
+        ...pageArgs(query),
+      }),
+      toDto,
+    );
   }
 
   async create(input: OrganizationInput): Promise<OrganizationDto> {

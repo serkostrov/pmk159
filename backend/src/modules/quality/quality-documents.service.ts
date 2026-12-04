@@ -1,18 +1,30 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { decodeUploadName } from '../../common/files/file-name.js';
 import { FilesService } from '../../common/files/files.service.js';
+import {
+  contains,
+  expiryBounds,
+  nullsLast,
+  orderBy,
+  pageArgs,
+  paged,
+  words,
+} from '../../common/list.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import {
   type ActMaterialDto,
   type ImportQualityReport,
+  type Page,
   PDF_MAX_BYTES,
   type QualityApply,
   type QualityApplyResult,
   type QualityDocumentDto,
   type QualityDocumentInput,
+  type QualityListQuery,
+  type QualityValidity,
 } from '../../contracts/index.js';
 import { findQualityCandidates, qualityDocumentLabel } from '../../core/index.js';
-import type { QualityDocument } from '../../generated/prisma/client.js';
+import type { Prisma, QualityDocument } from '../../generated/prisma/client.js';
 
 const isoDate = (value: Date | null) => (value ? value.toISOString().slice(0, 10) : null);
 const dbDate = (value: string | null | undefined) =>
@@ -35,6 +47,21 @@ const toDto = (row: QualityDocument): QualityDocumentDto => ({
   updatedAt: row.updatedAt.toISOString(),
 });
 
+/** Срок действия на сегодня; «истекает» — в ближайшие 30 дней. */
+function validityWhere(validity: QualityValidity): Prisma.QualityDocumentWhereInput {
+  const { today, soon } = expiryBounds();
+  switch (validity) {
+    case 'unlimited':
+      return { validUntil: null };
+    case 'expired':
+      return { validUntil: { lt: today } };
+    case 'expiring':
+      return { validUntil: { gte: today, lte: soon } };
+    case 'valid':
+      return { OR: [{ validUntil: null }, { validUntil: { gte: today } }] };
+  }
+}
+
 @Injectable()
 export class QualityDocumentsService {
   constructor(
@@ -45,6 +72,40 @@ export class QualityDocumentsService {
   async list(): Promise<QualityDocumentDto[]> {
     const rows = await this.prisma.qualityDocument.findMany({ orderBy: { name: 'asc' } });
     return rows.map(toDto);
+  }
+
+  /** Страница справочника: поиск по названию, номеру, тексту для акта, примечанию и ключевым словам. */
+  async page(query: QualityListQuery): Promise<Page<QualityDocumentDto>> {
+    const where: Prisma.QualityDocumentWhereInput = {
+      kind: query.kind,
+      pdfFileKey: query.pdf === 'with' ? { not: null } : query.pdf === 'without' ? null : undefined,
+      AND: [
+        ...words(query.q).map((w) => ({
+          OR: [
+            { name: contains(w) },
+            { number: contains(w) },
+            { actText: contains(w) },
+            { note: contains(w) },
+            { keywords: { has: w.toLowerCase() } },
+          ],
+        })),
+        ...(query.validity ? [validityWhere(query.validity)] : []),
+      ],
+    };
+    const sort = query.sort ?? 'name';
+    const dir = query.dir ?? (sort === 'updatedAt' ? 'desc' : 'asc');
+    const order: Prisma.QualityDocumentOrderByWithRelationInput =
+      sort === 'number' || sort === 'validUntil' ? { [sort]: nullsLast(dir) } : { [sort]: dir };
+    return paged(
+      query,
+      this.prisma.qualityDocument.count({ where }),
+      this.prisma.qualityDocument.findMany({
+        where,
+        orderBy: orderBy(order, dir) as Prisma.QualityDocumentOrderByWithRelationInput[],
+        ...pageArgs(query),
+      }),
+      toDto,
+    );
   }
 
   async create(input: QualityDocumentInput): Promise<QualityDocumentDto> {

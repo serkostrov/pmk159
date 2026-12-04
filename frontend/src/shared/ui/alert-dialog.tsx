@@ -51,9 +51,9 @@ function AlertDialogContent({
         data-size={size}
         className={cn(
           // Как и обычные окна: на телефоне — шторка снизу, на компьютере — по центру
-          'group/alert-dialog-content fixed z-50 grid gap-4 bg-popover text-popover-foreground ring-1 ring-foreground/10 duration-200 outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
-          'inset-x-0 bottom-0 rounded-t-xl p-4 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:data-open:slide-in-from-bottom max-sm:data-closed:slide-out-to-bottom',
-          'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[calc(100%-3rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:p-6 sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95',
+          'group/alert-dialog-content fixed z-50 grid gap-4 bg-popover text-popover-foreground shadow-popover duration-200 outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+          'inset-x-0 bottom-0 rounded-t-3xl p-4 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))] max-sm:data-open:slide-in-from-bottom max-sm:data-closed:slide-out-to-bottom',
+          'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[calc(100%-3rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:p-6 sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95',
           className,
         )}
         {...props}
@@ -80,7 +80,7 @@ function AlertDialogFooter({ className, ...props }: React.ComponentProps<'div'>)
     <div
       data-slot="alert-dialog-footer"
       className={cn(
-        '-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end',
+        '-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-3xl border-t bg-transparent p-4 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end',
         className,
       )}
       {...props}

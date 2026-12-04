@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
-import type { ActMaterialDto } from '../../contracts/index.js';
+import type { ActMaterialDto, ActUpdate } from '../../contracts/index.js';
 import { activeDocument, documentLabel, formatDateRu, materialsText } from '../../core/index.js';
 import type {
   Act,
@@ -74,10 +74,20 @@ export class ExportService {
     private readonly templates: TemplatesService,
   ) {}
 
-  async single(importId: string, actId: string, mark = true): Promise<ExportFile> {
+  /**
+   * Один акт. `draft` — несохранённые правки из формы: предпросмотр показывает документ
+   * таким, каким он станет после «Сохранить», ничего не записывая в базу.
+   */
+  async single(
+    importId: string,
+    actId: string,
+    mark = true,
+    draft?: ActUpdate,
+  ): Promise<ExportFile> {
     const { acts, object } = await this.load(importId, [actId]);
-    const act = acts[0];
-    if (!act) throw new NotFoundException('Акт не найден в этом импорте');
+    const saved = acts[0];
+    if (!saved) throw new NotFoundException('Акт не найден в этом импорте');
+    const act = draft ? withDraft(saved, draft) : saved;
     const template = await this.templates.buffer();
     const buffer = this.render(template, this.dataOf(act, object));
     if (mark) await this.markExported([act.id]);
@@ -233,6 +243,23 @@ export class ExportService {
       data: { exportedAt: new Date() },
     });
   }
+}
+
+/** Акт с правками из формы поверх сохранённого — только для предпросмотра. */
+function withDraft(act: Act, draft: ActUpdate): Act {
+  const date = (value: string | null | undefined, current: Date | null) =>
+    value === undefined ? current : value ? new Date(`${value}T00:00:00.000Z`) : null;
+  return {
+    ...act,
+    number: draft.number ?? act.number,
+    works: draft.works ?? act.works,
+    materials: (draft.materials ?? act.materials) as Act['materials'],
+    scheme: draft.scheme !== undefined ? draft.scheme : act.scheme,
+    standards: draft.standards ?? act.standards,
+    subsequent: draft.subsequent !== undefined ? draft.subsequent : act.subsequent,
+    startDate: date(draft.startDate, act.startDate),
+    endDate: date(draft.endDate, act.endDate),
+  };
 }
 
 /** Общий docx: тела документов подряд с разрывом страницы, стили — из первого. */

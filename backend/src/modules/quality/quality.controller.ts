@@ -20,11 +20,13 @@ import type { z } from 'zod';
 import {
   type ImportQualityReport,
   idSchema,
+  type Page,
   PDF_MAX_BYTES,
   type QualityApplyResult,
   type QualityDocumentDto,
   qualityApplySchema,
   qualityDocumentInputSchema,
+  qualityListQuerySchema,
 } from '../../contracts/index.js';
 import { QualityDocumentsService } from './quality-documents.service.js';
 
@@ -36,6 +38,13 @@ export class QualityDocumentsController {
   @Get()
   list(): Promise<QualityDocumentDto[]> {
     return this.documents.list();
+  }
+
+  @Get('page')
+  page(
+    @Query({ schema: qualityListQuerySchema }) query: z.output<typeof qualityListQuerySchema>,
+  ): Promise<Page<QualityDocumentDto>> {
+    return this.documents.page(query);
   }
 
   @Post()

@@ -21,7 +21,7 @@ export function RoleSelect({ value, confidence, onChange, 'aria-label': ariaLabe
       options={OPTIONS}
       noneLabel="Не использовать"
       placeholder="Не использовать"
-      className={cn('h-7 w-full text-xs', unsure && 'border-amber-500/70')}
+      className={cn('h-7 w-full text-xs', unsure && 'border-warning/70')}
       aria-label={ariaLabel}
     />
   );

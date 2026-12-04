@@ -58,9 +58,9 @@ function NumberInput({
       // Не забираем фокус у поля: иначе onBlur сработал бы до изменения значения
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => change(delta)}
-      className="flex w-8 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:bg-muted disabled:pointer-events-none disabled:opacity-50"
+      className="flex w-9 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:bg-muted disabled:pointer-events-none disabled:opacity-50"
     >
-      <Icon className="size-3.5" weight="bold" />
+      <Icon className="size-4" />
     </button>
   );
 
@@ -68,8 +68,8 @@ function NumberInput({
     <div
       data-slot="number-input"
       className={cn(
-        'flex h-8 w-full min-w-0 overflow-hidden rounded-lg border border-input transition-colors dark:bg-input/30',
-        'focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50',
+        'flex h-10 w-full min-w-0 overflow-hidden rounded-lg border border-input bg-card transition-colors',
+        'focus-within:border-ring focus-within:ring-4 focus-within:ring-ring/15',
         'has-[[aria-invalid=true]]:border-destructive has-[[aria-invalid=true]]:ring-3 has-[[aria-invalid=true]]:ring-destructive/20',
         disabled && 'cursor-not-allowed opacity-50',
         className,

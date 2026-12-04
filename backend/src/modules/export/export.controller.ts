@@ -18,6 +18,7 @@ import type { Response } from 'express';
 import type { z } from 'zod';
 import {
   actsExportSchema,
+  actUpdateSchema,
   DOCX_MIME,
   idSchema,
   type TemplateDto,
@@ -45,6 +46,21 @@ export class ExportController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const file = await this.exportService.single(importId, actId, false);
+    res.setHeader('Content-Type', DOCX_MIME);
+    res.setHeader('Content-Disposition', disposition(file.fileName, true));
+    return new StreamableFile(file.buffer);
+  }
+
+  /** Предпросмотр с несохранёнными правками формы: документ меняется вместе с полями. */
+  @Post('imports/:importId/acts/:actId/preview')
+  @HttpCode(200)
+  async previewDraft(
+    @Param('importId', { schema: idSchema }) importId: string,
+    @Param('actId', { schema: idSchema }) actId: string,
+    @Body({ schema: actUpdateSchema }) draft: z.output<typeof actUpdateSchema>,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const file = await this.exportService.single(importId, actId, false, draft);
     res.setHeader('Content-Type', DOCX_MIME);
     res.setHeader('Content-Disposition', disposition(file.fileName, true));
     return new StreamableFile(file.buffer);

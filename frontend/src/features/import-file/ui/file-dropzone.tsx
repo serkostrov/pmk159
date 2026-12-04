@@ -36,16 +36,17 @@ export function FileDropzone({ onFile, disabled, hint }: Props) {
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
       className={cn(
-        'flex w-full flex-col items-center gap-3 rounded-xl border-2 border-dashed bg-card px-6 py-12 text-center transition-colors outline-none',
-        'hover:border-primary/40 hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+        'group flex w-full flex-col items-center gap-3 rounded-2xl border-2 border-dashed bg-card px-6 py-12 text-center transition-colors outline-none',
+        'hover:border-primary/50 focus-visible:border-ring focus-visible:ring-4 focus-visible:ring-ring/15',
         'disabled:pointer-events-none disabled:opacity-60',
-        over ? 'border-primary bg-primary/5' : 'border-border',
+        over ? 'border-primary bg-primary-soft/50' : 'border-input',
       )}
     >
-      <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        {over ? <FileSpreadsheet className="size-6" /> : <Upload className="size-6" />}
+      {/* Объёмная плитка — как стрелка «в документ» на иллюстрации входа */}
+      <span className="mb-1 flex size-16 items-center justify-center rounded-2xl bg-linear-to-br from-primary-from to-primary-to text-primary-foreground shadow-[0_10px_20px_-8px_color-mix(in_oklab,var(--primary)_70%,transparent)] transition-transform group-hover:-translate-y-0.5">
+        {over ? <FileSpreadsheet className="size-8" /> : <Upload className="size-8" />}
       </span>
-      <span className="font-medium">
+      <span className="text-base font-semibold">
         {over ? 'Отпустите файл' : 'Перетащите смету или КС-2 сюда'}
       </span>
       <span className="text-sm text-muted-foreground">

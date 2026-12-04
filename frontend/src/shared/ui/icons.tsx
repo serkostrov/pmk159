@@ -1,73 +1,199 @@
 /**
- * Иконки приложения — Phosphor (одна точка замены набора).
- * Имена — по смыслу, как их зовут в коде; рисунок выбирается здесь.
- * Толщина по умолчанию — `regular` (IconContext в провайдерах), активное — `fill`.
+ * Иконки приложения — Solar (одна точка замены набора), тот же набор, что в референсах Minimals.
+ * Смысловые иконки (меню, файлы, статусы) — двухтонные bold-duotone: второй тон — тот же цвет
+ * с прозрачностью, поэтому иконка «объёмная» и сама красится через currentColor.
+ * `weight="fill"` — сплошной вариант (активный пункт меню). Простые значки (стрелки, крестик,
+ * плюс) — контурные linear. Компоненты собирает unplugin-icons (vite.config.ts): в бандл попадают
+ * только используемые.
  */
-export type { Icon as IconComponent } from '@phosphor-icons/react';
-export {
-  ArchiveIcon as Archive,
-  ArrowClockwiseIcon as RotateCw,
-  ArrowLeftIcon as ArrowLeft,
-  ArrowRightIcon as ArrowRight,
-  ArrowSquareOutIcon as ExternalLink,
-  ArrowUUpLeftIcon as Undo2,
-  BellIcon as Bell,
-  BookOpenTextIcon as BookOpen,
-  BoxArrowUpIcon as ArchiveRestore,
-  BuildingsIcon as Building2,
-  CalendarDotsIcon as CalendarDays,
-  CameraIcon as Camera,
-  CaretDownIcon as ChevronDown,
-  CaretDownIcon as ChevronDownIcon,
-  CaretLeftIcon as ChevronLeft,
-  CaretLeftIcon as ChevronLeftIcon,
-  CaretRightIcon as ChevronRight,
-  CaretRightIcon as ChevronRightIcon,
-  CaretUpIcon as ChevronUpIcon,
-  ChatCircleTextIcon as MessageSquare,
-  CheckCircleIcon as CheckCircle2,
-  CheckCircleIcon as CircleCheck,
-  CheckCircleIcon as CircleCheckIcon,
-  CheckIcon,
-  ChecksIcon as CheckCheck,
-  CircleNotchIcon as Loader2,
-  CircleNotchIcon as Loader2Icon,
-  CopyIcon as Copy,
-  DeviceMobileIcon as Smartphone,
-  DevicesIcon as MonitorSmartphone,
-  DownloadSimpleIcon as Download,
-  EnvelopeIcon as Mail,
-  EnvelopeOpenIcon as MailOpen,
-  ExportIcon as Share,
-  FileImageIcon as FileImage,
-  FilePlusIcon as FilePlus,
-  FileTextIcon as FileText,
-  FileXlsIcon as FileSpreadsheet,
-  HardDrivesIcon as HardDrive,
-  HouseIcon as House,
-  ImageSquareIcon as ImagePlus,
-  InfoIcon,
-  KeyIcon as KeyRound,
-  ListNumbersIcon as ListNumbers,
-  LockSimpleIcon as Lock,
-  MagnifyingGlassIcon as Search,
-  MinusIcon as Minus,
-  MonitorIcon as Monitor,
-  MoonIcon as Moon,
-  PaperclipIcon as Paperclip,
-  PencilSimpleIcon as Pencil,
-  PlusIcon as Plus,
-  QuestionIcon as HelpCircle,
-  ShieldWarningIcon as ShieldAlert,
-  SignOutIcon as LogOut,
-  SquaresFourIcon as LayoutDashboard,
-  SunIcon as Sun,
-  TrashIcon as Trash2,
-  UploadSimpleIcon as Upload,
-  UsersIcon as Users,
-  WarningDiamondIcon as FileWarning,
-  WarningIcon as TriangleAlertIcon,
-  XCircleIcon as OctagonXIcon,
-  XIcon as X,
-  XIcon,
-} from '@phosphor-icons/react';
+import type { ComponentType, SVGProps } from 'react';
+import AddLinear from '~icons/solar/add-linear';
+import AltArrowDownLinear from '~icons/solar/alt-arrow-down-linear';
+import AltArrowLeftLinear from '~icons/solar/alt-arrow-left-linear';
+import AltArrowRightLinear from '~icons/solar/alt-arrow-right-linear';
+import AltArrowUpLinear from '~icons/solar/alt-arrow-up-linear';
+import ArchiveBold from '~icons/solar/archive-bold';
+import ArchiveDuotone from '~icons/solar/archive-bold-duotone';
+import ArchiveUpBold from '~icons/solar/archive-up-bold';
+import ArchiveUpDuotone from '~icons/solar/archive-up-bold-duotone';
+import ArrowDownLinear from '~icons/solar/arrow-down-linear';
+import ArrowLeftLinear from '~icons/solar/arrow-left-linear';
+import ArrowRightLinear from '~icons/solar/arrow-right-linear';
+import ArrowUpLinear from '~icons/solar/arrow-up-linear';
+import Book2Bold from '~icons/solar/book-2-bold';
+import Book2Duotone from '~icons/solar/book-2-bold-duotone';
+import BoxBold from '~icons/solar/box-bold';
+import BoxDuotone from '~icons/solar/box-bold-duotone';
+import Buildings2Bold from '~icons/solar/buildings-2-bold';
+import Buildings2Duotone from '~icons/solar/buildings-2-bold-duotone';
+import CalendarBold from '~icons/solar/calendar-bold';
+import CalendarDuotone from '~icons/solar/calendar-bold-duotone';
+import CaseRoundBold from '~icons/solar/case-round-bold';
+import CaseRoundDuotone from '~icons/solar/case-round-bold-duotone';
+import CheckCircleBold from '~icons/solar/check-circle-bold';
+import CheckCircleDuotone from '~icons/solar/check-circle-bold-duotone';
+import CheckLinear from '~icons/solar/check-linear';
+import ChecklistMinimalisticBold from '~icons/solar/checklist-minimalistic-bold';
+import ChecklistMinimalisticDuotone from '~icons/solar/checklist-minimalistic-bold-duotone';
+import CloseCircleBold from '~icons/solar/close-circle-bold';
+import CloseCircleDuotone from '~icons/solar/close-circle-bold-duotone';
+import CloseLinear from '~icons/solar/close-linear';
+import CopyBold from '~icons/solar/copy-bold';
+import CopyDuotone from '~icons/solar/copy-bold-duotone';
+import DangerTriangleBold from '~icons/solar/danger-triangle-bold';
+import DangerTriangleDuotone from '~icons/solar/danger-triangle-bold-duotone';
+import DiplomaVerifiedBold from '~icons/solar/diploma-verified-bold';
+import DiplomaVerifiedDuotone from '~icons/solar/diploma-verified-bold-duotone';
+import DocumentTextBold from '~icons/solar/document-text-bold';
+import DocumentTextDuotone from '~icons/solar/document-text-bold-duotone';
+import DoubleAltArrowLeftLinear from '~icons/solar/double-alt-arrow-left-linear';
+import DoubleAltArrowRightLinear from '~icons/solar/double-alt-arrow-right-linear';
+import DownloadMinimalisticBold from '~icons/solar/download-minimalistic-bold';
+import DownloadMinimalisticDuotone from '~icons/solar/download-minimalistic-bold-duotone';
+import EyeBold from '~icons/solar/eye-bold';
+import EyeDuotone from '~icons/solar/eye-bold-duotone';
+import EyeClosedBold from '~icons/solar/eye-closed-bold';
+import EyeClosedDuotone from '~icons/solar/eye-closed-bold-duotone';
+import FileSpreadsheetBold from '~icons/solar/file-spreadsheet-bold';
+import FileSpreadsheetDuotone from '~icons/solar/file-spreadsheet-bold-duotone';
+import FileWarningBold from '~icons/solar/file-warning-bold';
+import FileWarningDuotone from '~icons/solar/file-warning-bold-duotone';
+import HamburgerMenuLinear from '~icons/solar/hamburger-menu-linear';
+import Home2Bold from '~icons/solar/home-2-bold';
+import Home2Duotone from '~icons/solar/home-2-bold-duotone';
+import ImportBold from '~icons/solar/import-bold';
+import ImportDuotone from '~icons/solar/import-bold-duotone';
+import InfoCircleBold from '~icons/solar/info-circle-bold';
+import InfoCircleDuotone from '~icons/solar/info-circle-bold-duotone';
+import LetterBold from '~icons/solar/letter-bold';
+import LetterDuotone from '~icons/solar/letter-bold-duotone';
+import LinkRoundLinear from '~icons/solar/link-round-linear';
+import ListBold from '~icons/solar/list-bold';
+import ListDuotone from '~icons/solar/list-bold-duotone';
+import LoaderLinear from '~icons/solar/loader-linear';
+import LockKeyholeBold from '~icons/solar/lock-keyhole-bold';
+import LockKeyholeDuotone from '~icons/solar/lock-keyhole-bold-duotone';
+import Logout2Bold from '~icons/solar/logout-2-bold';
+import Logout2Duotone from '~icons/solar/logout-2-bold-duotone';
+import MagniferLinear from '~icons/solar/magnifer-linear';
+import MagniferZoomInLinear from '~icons/solar/magnifier-zoom-in-linear';
+import MagniferZoomOutLinear from '~icons/solar/magnifier-zoom-out-linear';
+import MenuDotsBold from '~icons/solar/menu-dots-bold';
+import MinusLinear from '~icons/solar/minus-linear';
+import MonitorBold from '~icons/solar/monitor-bold';
+import MonitorDuotone from '~icons/solar/monitor-bold-duotone';
+import MoonBold from '~icons/solar/moon-bold';
+import MoonDuotone from '~icons/solar/moon-bold-duotone';
+import Pen2Bold from '~icons/solar/pen-2-bold';
+import Pen2Duotone from '~icons/solar/pen-2-bold-duotone';
+import PrinterBold from '~icons/solar/printer-bold';
+import PrinterDuotone from '~icons/solar/printer-bold-duotone';
+import QuestionCircleBold from '~icons/solar/question-circle-bold';
+import QuestionCircleDuotone from '~icons/solar/question-circle-bold-duotone';
+import RestartBold from '~icons/solar/restart-bold';
+import RestartDuotone from '~icons/solar/restart-bold-duotone';
+import ShareBold from '~icons/solar/share-bold';
+import ShareDuotone from '~icons/solar/share-bold-duotone';
+import SortVerticalLinear from '~icons/solar/sort-vertical-linear';
+import SquareArrowRightUpBold from '~icons/solar/square-arrow-right-up-bold';
+import SquareArrowRightUpDuotone from '~icons/solar/square-arrow-right-up-bold-duotone';
+import SunBold from '~icons/solar/sun-bold';
+import SunDuotone from '~icons/solar/sun-bold-duotone';
+import TrashBinTrashBold from '~icons/solar/trash-bin-trash-bold';
+import TrashBinTrashDuotone from '~icons/solar/trash-bin-trash-bold-duotone';
+import Tuning2Bold from '~icons/solar/tuning-2-bold';
+import Tuning2Duotone from '~icons/solar/tuning-2-bold-duotone';
+import UploadMinimalisticBold from '~icons/solar/upload-minimalistic-bold';
+import UploadMinimalisticDuotone from '~icons/solar/upload-minimalistic-bold-duotone';
+import UserIdBold from '~icons/solar/user-id-bold';
+import UserIdDuotone from '~icons/solar/user-id-bold-duotone';
+import UsersGroupRoundedBold from '~icons/solar/users-group-rounded-bold';
+import UsersGroupRoundedDuotone from '~icons/solar/users-group-rounded-bold-duotone';
+import Widget5Bold from '~icons/solar/widget-5-bold';
+import Widget5Duotone from '~icons/solar/widget-5-bold-duotone';
+
+export type IconProps = SVGProps<SVGSVGElement> & {
+  /** `fill` — сплошной вариант. `bold` оставлен для совместимости и рисует обычную иконку. */
+  weight?: 'regular' | 'fill' | 'bold';
+};
+export type IconComponent = ComponentType<IconProps>;
+
+type Svg = ComponentType<SVGProps<SVGSVGElement>>;
+
+function icon(Regular: Svg, Fill: Svg = Regular): IconComponent {
+  return function Icon({ weight, ...props }: IconProps) {
+    const Glyph = weight === 'fill' ? Fill : Regular;
+    return <Glyph aria-hidden="true" {...props} />;
+  };
+}
+
+export const Archive = icon(ArchiveDuotone, ArchiveBold);
+export const ArchiveRestore = icon(ArchiveUpDuotone, ArchiveUpBold);
+export const ArrowLeft = icon(ArrowLeftLinear);
+export const ArrowRight = icon(ArrowRightLinear);
+export const ArrowUp = icon(ArrowUpLinear);
+export const ArrowDown = icon(ArrowDownLinear);
+export const ArrowUpDown = icon(SortVerticalLinear);
+export const BookOpen = icon(Book2Duotone, Book2Bold);
+export const Building2 = icon(Buildings2Duotone, Buildings2Bold);
+export const CalendarDays = icon(CalendarDuotone, CalendarBold);
+export const CheckCircle2 = icon(CheckCircleDuotone, CheckCircleBold);
+export const CircleCheck = icon(CheckCircleDuotone, CheckCircleBold);
+export const CircleCheckIcon = icon(CheckCircleDuotone, CheckCircleBold);
+export const CheckIcon = icon(CheckLinear);
+export const ChevronDown = icon(AltArrowDownLinear);
+export const ChevronDownIcon = icon(AltArrowDownLinear);
+export const ChevronLeft = icon(AltArrowLeftLinear);
+export const ChevronLeftIcon = icon(AltArrowLeftLinear);
+export const ChevronRight = icon(AltArrowRightLinear);
+export const ChevronRightIcon = icon(AltArrowRightLinear);
+export const ChevronUpIcon = icon(AltArrowUpLinear);
+export const Copy = icon(CopyDuotone, CopyBold);
+export const Download = icon(DownloadMinimalisticDuotone, DownloadMinimalisticBold);
+export const ExternalLink = icon(SquareArrowRightUpDuotone, SquareArrowRightUpBold);
+export const FileSpreadsheet = icon(FileSpreadsheetDuotone, FileSpreadsheetBold);
+export const FileText = icon(DocumentTextDuotone, DocumentTextBold);
+export const FileWarning = icon(FileWarningDuotone, FileWarningBold);
+export const HelpCircle = icon(QuestionCircleDuotone, QuestionCircleBold);
+export const House = icon(Home2Duotone, Home2Bold);
+export const InfoIcon = icon(InfoCircleDuotone, InfoCircleBold);
+export const ListNumbers = icon(ListDuotone, ListBold);
+export const Loader2 = icon(LoaderLinear);
+export const Loader2Icon = icon(LoaderLinear);
+export const Lock = icon(LockKeyholeDuotone, LockKeyholeBold);
+export const Menu = icon(HamburgerMenuLinear);
+export const Eye = icon(EyeDuotone, EyeBold);
+export const EyeOff = icon(EyeClosedDuotone, EyeClosedBold);
+export const LogOut = icon(Logout2Duotone, Logout2Bold);
+export const Minus = icon(MinusLinear);
+export const Monitor = icon(MonitorDuotone, MonitorBold);
+export const Moon = icon(MoonDuotone, MoonBold);
+export const OctagonXIcon = icon(CloseCircleDuotone, CloseCircleBold);
+export const Pencil = icon(Pen2Duotone, Pen2Bold);
+export const Plus = icon(AddLinear);
+export const RotateCw = icon(RestartDuotone, RestartBold);
+export const Search = icon(MagniferLinear);
+export const Sun = icon(SunDuotone, SunBold);
+export const Trash2 = icon(TrashBinTrashDuotone, TrashBinTrashBold);
+export const TriangleAlertIcon = icon(DangerTriangleDuotone, DangerTriangleBold);
+export const Upload = icon(UploadMinimalisticDuotone, UploadMinimalisticBold);
+export const Users = icon(UsersGroupRoundedDuotone, UsersGroupRoundedBold);
+export const X = icon(CloseLinear);
+export const XIcon = icon(CloseLinear);
+export const UploadFile = icon(ImportDuotone, ImportBold);
+export const Rule = icon(ChecklistMinimalisticDuotone, ChecklistMinimalisticBold);
+export const Tune = icon(Tuning2Duotone, Tuning2Bold);
+export const Domain = icon(CaseRoundDuotone, CaseRoundBold);
+export const Badge = icon(UserIdDuotone, UserIdBold);
+export const Verified = icon(DiplomaVerifiedDuotone, DiplomaVerifiedBold);
+export const Inventory = icon(BoxDuotone, BoxBold);
+export const Dashboard = icon(Widget5Duotone, Widget5Bold);
+export const Printer = icon(PrinterDuotone, PrinterBold);
+export const Share = icon(ShareDuotone, ShareBold);
+export const Mail = icon(LetterDuotone, LetterBold);
+export const LinkIcon = icon(LinkRoundLinear);
+export const MoreHorizontal = icon(MenuDotsBold);
+export const ZoomIn = icon(MagniferZoomInLinear);
+export const ZoomOut = icon(MagniferZoomOutLinear);
+export const SidebarCollapse = icon(DoubleAltArrowLeftLinear);
+export const SidebarExpand = icon(DoubleAltArrowRightLinear);

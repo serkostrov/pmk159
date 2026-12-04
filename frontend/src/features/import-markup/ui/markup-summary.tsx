@@ -35,10 +35,10 @@ export function MarkupSummary({
 }: Props) {
   if (!analysis) {
     return (
-      <Card className="border-amber-500/40">
+      <Card className="border-warning/40">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <TriangleAlertIcon className="size-4 text-amber-600" />
+            <TriangleAlertIcon className="size-4 text-warning" />
             Шапка не найдена
           </CardTitle>
         </CardHeader>
@@ -90,13 +90,13 @@ export function MarkupSummary({
           className={cn(
             'rounded-lg border p-3',
             matched
-              ? 'border-emerald-500/40 bg-emerald-50/50 dark:bg-emerald-950/10'
+              ? 'border-success/40 bg-success-soft/50'
               : 'border-destructive/40 bg-destructive/5',
           )}
         >
           <div className="flex items-start gap-2">
             {matched ? (
-              <CircleCheck className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+              <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" />
             ) : (
               <FileWarning className="mt-0.5 size-4 shrink-0 text-destructive" />
             )}
@@ -124,7 +124,7 @@ export function MarkupSummary({
           <div>
             Не распознано:{' '}
             {unknown === 0 ? (
-              <span className="text-emerald-600">0 строк</span>
+              <span className="text-success">0 строк</span>
             ) : (
               <span className="text-destructive">
                 {unknown} {plural(unknown, 'строка', 'строки', 'строк')} —{' '}
@@ -175,8 +175,8 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 
 function Note({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex gap-2 rounded-lg border border-amber-500/40 bg-amber-50/40 p-2.5 text-xs dark:bg-amber-950/10">
-      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-amber-600" />
+    <div className="flex gap-2 rounded-xl bg-warning-soft p-3 text-xs">
+      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-warning" />
       <div>
         <div className="font-medium">{title}</div>
         <div className="text-muted-foreground">{children}</div>

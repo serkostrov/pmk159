@@ -6,6 +6,7 @@ import type {
 } from '@contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
+import { type PagedParams, usePagedQuery } from '@/shared/api/paged';
 
 export const objectsKey = ['objects'] as const;
 
@@ -48,4 +49,9 @@ export function useSetObjectRepresentatives() {
     mutationFn: ({ id, body }: { id: string; body: ObjectRepresentativesUpdate }) =>
       http<ObjectDetails>(`/objects/${id}/representatives`, { method: 'PUT', body }),
   });
+}
+
+/** Страница списка с поиском, сортировкой и фильтрами (параметры — из useListParams). */
+export function useObjectsPage(query: PagedParams) {
+  return usePagedQuery<ObjectListItem>(objectsKey, '/objects/page', query);
 }

@@ -1,12 +1,14 @@
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import Icons from 'unplugin-icons/vite';
 import { defineConfig } from 'vite';
 
 const backend = (path: string) => fileURLToPath(new URL(`../backend/src/${path}`, import.meta.url));
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  // Иконки Solar собираются в React-компоненты при сборке: в бандл идут только используемые
+  plugins: [react(), tailwindcss(), Icons({ compiler: 'jsx', jsx: 'react', scale: 1 })],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -20,9 +22,10 @@ export default defineConfig({
     chunkSizeWarningLimit: 600,
   },
   server: {
-    port: 5175,
+    // WEB_PORT и API_PROXY — для второго экземпляра (демо-стенд на отдельной базе)
+    port: Number(process.env.WEB_PORT ?? 5175),
     strictPort: true,
     // API ходит через тот же origin — cookie сессии работают без CORS
-    proxy: { '/api': 'http://localhost:3001' },
+    proxy: { '/api': process.env.API_PROXY ?? 'http://localhost:3001' },
   },
 });

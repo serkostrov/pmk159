@@ -15,6 +15,7 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
 const ImportsPage = page(() => import('@/pages/imports'), 'ImportsPage');
 const ImportNewPage = page(() => import('@/pages/import-new'), 'ImportNewPage');
 const ImportDetailsPage = page(() => import('@/pages/import-details'), 'ImportDetailsPage');
+const ActPage = page(() => import('@/pages/act'), 'ActPage');
 const ProfilesPage = page(() => import('@/pages/profiles'), 'ProfilesPage');
 const RulesPage = page(() => import('@/pages/rules'), 'RulesPage');
 const ObjectsPage = page(() => import('@/pages/objects'), 'ObjectsPage');
@@ -68,6 +69,14 @@ export const router = createBrowserRouter([
             element: (
               <Lazy>
                 <ImportDetailsPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'imports/:importId/acts/:actId',
+            element: (
+              <Lazy>
+                <ActPage />
               </Lazy>
             ),
           },

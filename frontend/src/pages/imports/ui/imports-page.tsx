@@ -1,24 +1,32 @@
-import { Link, useNavigate } from 'react-router';
-import { ImportKindBadge, useImports } from '@/entities/import';
+import { Link } from 'react-router';
+import { ImportKindBadge, useImportsPage } from '@/entities/import';
+import { useObjects } from '@/entities/object';
 import { formatDateTime, formatFileSize, formatMoney, plural } from '@/shared/lib/format';
+import { useListParams } from '@/shared/lib/use-list-params';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
 import { DataList } from '@/shared/ui/data-list';
 import { FileSpreadsheet, Plus, TriangleAlertIcon } from '@/shared/ui/icons';
+import { FilterSelect, ListToolbar, NothingFound } from '@/shared/ui/list-toolbar';
 import { ListSkeleton } from '@/shared/ui/skeletons';
 
 /** Импорты: загруженные сметы и КС-2, из которых собираются акты. */
 export function ImportsPage() {
-  const imports = useImports();
-  const navigate = useNavigate();
-  const rows = imports.data ?? [];
+  const list = useListParams(['kind', 'objectId'], { sort: 'createdAt', dir: 'desc' });
+  const imports = useImportsPage(list.query);
+  const objects = useObjects();
+  const rows = imports.data?.items ?? [];
+  const objectOptions = [
+    { value: 'none', label: 'Без объекта' },
+    ...(objects.data ?? []).map((o) => ({ value: o.id, label: o.name })),
+  ];
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto min-w-0">
-          <h1 className="text-2xl font-semibold">Импорты</h1>
+          <h1 className="text-2xl font-bold">Импорты</h1>
           <p className="text-sm text-muted-foreground">
             Сметы и акты КС-2, из которых собирается исполнительная документация.
           </p>
@@ -33,6 +41,38 @@ export function ImportsPage() {
           </Link>
         </Button>
       </div>
+
+      <ListToolbar
+        search={{
+          value: list.q,
+          onChange: list.setQ,
+          placeholder: 'Имя файла или объект',
+          loading: imports.isFetching && imports.isPlaceholderData,
+        }}
+        filters={
+          <>
+            <FilterSelect
+              label="Тип"
+              value={list.filters.kind}
+              onChange={(v) => list.setFilter('kind', v)}
+              options={[
+                { value: 'ks2', label: 'КС-2' },
+                { value: 'estimate', label: 'Смета' },
+                { value: 'unknown', label: 'Не определён' },
+              ]}
+            />
+            <FilterSelect
+              label="Объект"
+              value={list.filters.objectId}
+              onChange={(v) => list.setFilter('objectId', v)}
+              options={objectOptions}
+              className="sm:max-w-72"
+            />
+          </>
+        }
+        active={list.active}
+        onReset={list.reset}
+      />
 
       {imports.isPending ? (
         <ListSkeleton rows={5} />
@@ -50,36 +90,45 @@ export function ImportsPage() {
         <DataList
           rows={rows}
           rowKey={(row) => row.id}
-          onRowClick={(row) => navigate(`/imports/${row.id}`)}
+          rowHref={(row) => `/imports/${row.id}`}
+          rowLabel={(row) => `Импорт ${row.fileName}`}
+          sort={list.sortProps}
+          pagination={list.pageProps(imports.data?.total ?? 0)}
+          loading={imports.isPlaceholderData}
           empty={
-            <Card>
-              <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-                <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                  <FileSpreadsheet className="size-6" />
-                </span>
-                <div>
-                  <div className="font-medium">Импортов пока нет</div>
-                  <div className="text-sm text-muted-foreground">
-                    Загрузите смету или КС-2 — система разберёт колонки и позиции.
+            list.active ? (
+              <NothingFound onReset={list.reset} />
+            ) : (
+              <Card>
+                <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+                  <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                    <FileSpreadsheet className="size-6" />
+                  </span>
+                  <div>
+                    <div className="font-medium">Импортов пока нет</div>
+                    <div className="text-sm text-muted-foreground">
+                      Загрузите смету или КС-2 — система разберёт колонки и позиции.
+                    </div>
                   </div>
-                </div>
-                <Button asChild>
-                  <Link to="/imports/new">
-                    <Plus />
-                    Загрузить первый файл
-                  </Link>
-                </Button>
-              </CardContent>
-            </Card>
+                  <Button asChild>
+                    <Link to="/imports/new">
+                      <Plus />
+                      Загрузить первый файл
+                    </Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            )
           }
           columns={[
             {
               key: 'file',
               header: 'Файл',
+              sortKey: 'fileName',
               mobile: 'title',
               cell: (row) => (
                 <div className="min-w-0">
-                  <div className="truncate font-medium" title={row.fileName}>
+                  <div className="font-medium break-words md:truncate" title={row.fileName}>
                     {row.fileName}
                   </div>
                   <div className="text-xs text-muted-foreground">
@@ -97,6 +146,7 @@ export function ImportsPage() {
             {
               key: 'positions',
               header: 'Позиции',
+              sortKey: 'positionsCount',
               cell: (row) => (
                 <div>
                   <div>
@@ -112,6 +162,7 @@ export function ImportsPage() {
             {
               key: 'sum',
               header: 'Сумма',
+              sortKey: 'costSum',
               cell: (row) => <span className="tabular-nums">{formatMoney(row.costSum)}</span>,
             },
             {
@@ -119,12 +170,7 @@ export function ImportsPage() {
               header: 'Сверка',
               cell: (row) =>
                 row.totalMatch ? (
-                  <Badge
-                    variant="outline"
-                    className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
-                  >
-                    Сходится
-                  </Badge>
+                  <Badge variant="success">Сходится</Badge>
                 ) : (
                   <Badge variant="destructive">Не сходится</Badge>
                 ),

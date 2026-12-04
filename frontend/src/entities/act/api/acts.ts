@@ -9,8 +9,8 @@ import type {
   ActUpdate,
   MaterialLink,
 } from '@contracts';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { ApiError, apiUrl, download, http } from '@/shared/api/http';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
+import { apiUrl, download, fetchFile, http } from '@/shared/api/http';
 
 export const actsKey = (importId: string) => ['imports', importId, 'acts'] as const;
 export const actsOverviewKey = (importId: string) =>
@@ -106,18 +106,22 @@ export function useExportPackage(importId: string) {
   });
 }
 
-/** Предпросмотр: docx без отметки «выгружен». */
-export function usePreviewAct(importId: string) {
-  return useMutation({
-    mutationFn: async (actId: string) => {
-      const res = await fetch(apiUrl(`/imports/${importId}/acts/${actId}/preview`), {
-        credentials: 'include',
-      });
-      if (!res.ok) {
-        const body = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
-        throw new ApiError(res.status, body);
-      }
-      return res.blob();
-    },
+/**
+ * Предпросмотр акта с несохранёнными правками формы: docx без отметки «выгружен».
+ * Пока собирается новый вариант, на экране остаётся прежний.
+ */
+export function useActPreview(importId: string, actId: string, draft: ActUpdate | null) {
+  return useQuery({
+    queryKey: [...actsKey(importId), actId, 'preview', draft],
+    queryFn: ({ signal }) =>
+      fetchFile(apiUrl(`/imports/${importId}/acts/${actId}/preview`), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(draft ?? {}),
+        signal,
+      }),
+    enabled: Boolean(importId && actId && draft),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
   });
 }

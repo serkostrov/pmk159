@@ -1,1 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#2f4fb8"/><path d="M150 96h150l82 82v238a20 20 0 0 1-20 20H150a20 20 0 0 1-20-20V116a20 20 0 0 1 20-20z" fill="#fff"/><path d="M300 96v62a20 20 0 0 0 20 20h62z" fill="#c7d2fe"/><path d="M190 310l45 45 90-100" fill="none" stroke="#2f4fb8" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="mbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00c482"/>
+      <stop offset="1" stop-color="#006155"/>
+    </linearGradient>
+    <linearGradient id="mpaper" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#eef3f1"/>
+    </linearGradient>
+    <linearGradient id="mgloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="mshadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#00332c" flood-opacity="0.35"/>
+    </filter>
+    <filter id="msoft" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#00332c" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#mbg)"/>
+  <path d="M112 0h288a112 112 0 0 1 112 112v60C380 230 160 160 0 250V112A112 112 0 0 1 112 0z" fill="url(#mgloss)"/>
+  <g transform="rotate(-9 256 256)">
+    <rect x="132" y="104" width="218" height="286" rx="30" fill="#ffffff" opacity="0.45"/>
+  </g>
+  <g filter="url(#mshadow)">
+    <path d="M190 102h126l78 78v220a32 32 0 0 1-32 32H190a32 32 0 0 1-32-32V134a32 32 0 0 1 32-32z" transform="translate(0 14)" fill="#a9cfc4"/>
+    <path d="M190 102h126l78 78v220a32 32 0 0 1-32 32H190a32 32 0 0 1-32-32V134a32 32 0 0 1 32-32z" fill="url(#mpaper)"/>
+    <path d="M316 102v50a28 28 0 0 0 28 28h50z" fill="#c8fad6"/>
+    <rect x="196" y="214" width="120" height="20" rx="10" fill="#ffe08a"/>
+    <rect x="196" y="256" width="156" height="20" rx="10" fill="#dce5e9"/>
+    <rect x="196" y="298" width="104" height="20" rx="10" fill="#dce5e9"/>
+  </g>
+  <g filter="url(#msoft)">
+    <circle cx="372" cy="380" r="74" fill="#ffffff"/>
+    <path d="m334 381 26 26 50-56" fill="none" stroke="#00a76f" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

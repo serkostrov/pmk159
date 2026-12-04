@@ -7,11 +7,12 @@ import {
   useAttachQualityPdf,
   useCreateQualityDocument,
   useDeleteQualityDocument,
-  useQualityDocuments,
+  useQualityDocumentsPage,
   useUpdateQualityDocument,
 } from '@/entities/quality';
 import { apiUrl, errorMessage } from '@/shared/api/http';
 import { formatDate, formatFileSize } from '@/shared/lib/format';
+import { useListParams } from '@/shared/lib/use-list-params';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
@@ -20,6 +21,7 @@ import { Field, FieldLabel } from '@/shared/ui/field';
 import { FormDialog } from '@/shared/ui/form-dialog';
 import { Download, FileText, Pencil, Plus, Trash2 } from '@/shared/ui/icons';
 import { Input } from '@/shared/ui/input';
+import { FilterSelect, ListToolbar, NothingFound } from '@/shared/ui/list-toolbar';
 import { SimpleSelect } from '@/shared/ui/simple-select';
 import { ListSkeleton } from '@/shared/ui/skeletons';
 import { Textarea } from '@/shared/ui/textarea';
@@ -57,9 +59,32 @@ const toForm = (row: QualityDocumentDto): FormState => ({
   note: row.note ?? '',
 });
 
+const KIND_OPTIONS = QUALITY_DOCUMENT_KINDS.map((value) => ({
+  value,
+  label: QUALITY_DOCUMENT_KIND_LABELS[value],
+}));
+
+const VALIDITY_OPTIONS = [
+  { value: 'valid', label: 'Действует' },
+  { value: 'expiring', label: 'Истекает за 30 дней' },
+  { value: 'expired', label: 'Истёк' },
+  { value: 'unlimited', label: 'Бессрочный' },
+];
+
+/** Срок действия: истёк — красный, истекает в ближайшие 30 дней — жёлтый. */
+function ValidUntil({ value }: { value: string | null }) {
+  if (!value) return <span className="text-muted-foreground">бессрочно</span>;
+  const today = new Date().toISOString().slice(0, 10);
+  const soon = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  if (value < today) return <Badge variant="destructive">истёк {formatDate(value)}</Badge>;
+  if (value <= soon) return <Badge variant="warning">до {formatDate(value)}</Badge>;
+  return <span className="tabular-nums">{formatDate(value)}</span>;
+}
+
 /** Справочник документов качества: ключевые слова, реквизиты и PDF. */
 export function QualityPage() {
-  const documents = useQualityDocuments();
+  const list = useListParams(['kind', 'validity', 'pdf'], { sort: 'name' });
+  const documents = useQualityDocumentsPage(list.query);
   const create = useCreateQualityDocument();
   const update = useUpdateQualityDocument();
   const remove = useDeleteQualityDocument();
@@ -128,7 +153,7 @@ export function QualityPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto min-w-0">
-          <h1 className="text-2xl font-semibold">Документы качества</h1>
+          <h1 className="text-2xl font-bold">Документы качества</h1>
           <p className="text-sm text-muted-foreground">
             Сертификаты, паспорта и декларации. Подбор материала — по ключевым словам, при
             нескольких кандидатах выбор делает инженер.
@@ -140,33 +165,77 @@ export function QualityPage() {
         </Button>
       </div>
 
+      <ListToolbar
+        search={{
+          value: list.q,
+          onChange: list.setQ,
+          placeholder: 'Название, номер, ключевое слово',
+          loading: documents.isFetching && documents.isPlaceholderData,
+        }}
+        filters={
+          <>
+            <FilterSelect
+              label="Вид"
+              value={list.filters.kind}
+              onChange={(v) => list.setFilter('kind', v)}
+              options={KIND_OPTIONS}
+            />
+            <FilterSelect
+              label="Срок"
+              value={list.filters.validity}
+              onChange={(v) => list.setFilter('validity', v)}
+              options={VALIDITY_OPTIONS}
+            />
+            <FilterSelect
+              label="PDF"
+              value={list.filters.pdf}
+              onChange={(v) => list.setFilter('pdf', v)}
+              options={[
+                { value: 'with', label: 'Приложен' },
+                { value: 'without', label: 'Не приложен' },
+              ]}
+            />
+          </>
+        }
+        active={list.active}
+        onReset={list.reset}
+      />
+
       {documents.isPending ? (
         <ListSkeleton rows={4} />
       ) : (
         <DataList
-          rows={documents.data ?? []}
+          rows={documents.data?.items ?? []}
           rowKey={(row) => row.id}
+          sort={list.sortProps}
+          pagination={list.pageProps(documents.data?.total ?? 0)}
+          loading={documents.isPlaceholderData}
           empty={
-            <Card>
-              <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-                <FileText className="size-8 text-muted-foreground" />
-                <div>
-                  <div className="font-medium">Документов пока нет</div>
-                  <div className="text-sm text-muted-foreground">
-                    Добавьте сертификат или паспорт и укажите ключевые слова материала.
+            list.active ? (
+              <NothingFound onReset={list.reset} />
+            ) : (
+              <Card>
+                <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+                  <FileText className="size-8 text-muted-foreground" />
+                  <div>
+                    <div className="font-medium">Документов пока нет</div>
+                    <div className="text-sm text-muted-foreground">
+                      Добавьте сертификат или паспорт и укажите ключевые слова материала.
+                    </div>
                   </div>
-                </div>
-                <Button onClick={openNew}>
-                  <Plus />
-                  Добавить
-                </Button>
-              </CardContent>
-            </Card>
+                  <Button onClick={openNew}>
+                    <Plus />
+                    Добавить
+                  </Button>
+                </CardContent>
+              </Card>
+            )
           }
           columns={[
             {
               key: 'name',
               header: 'Документ',
+              sortKey: 'name',
               mobile: 'title',
               cell: (row) => (
                 <div className="min-w-0">
@@ -192,6 +261,12 @@ export function QualityPage() {
                   ))}
                 </div>
               ),
+            },
+            {
+              key: 'validUntil',
+              header: 'Действует до',
+              sortKey: 'validUntil',
+              cell: (row) => <ValidUntil value={row.validUntil} />,
             },
             {
               key: 'pdf',

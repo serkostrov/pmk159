@@ -1,6 +1,7 @@
 import type { ImportDetails, ImportListItem, ImportPayload } from '@contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
+import { type PagedParams, usePagedQuery } from '@/shared/api/paged';
 
 export const importsKey = ['imports'] as const;
 
@@ -45,4 +46,9 @@ export function useDeleteImport() {
   return useMutation({
     mutationFn: (id: string) => http<void>(`/imports/${id}`, { method: 'DELETE' }),
   });
+}
+
+/** Страница списка с поиском, сортировкой и фильтрами (параметры — из useListParams). */
+export function useImportsPage(query: PagedParams) {
+  return usePagedQuery<ImportListItem>(importsKey, '/imports/page', query);
 }

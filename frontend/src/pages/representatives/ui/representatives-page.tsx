@@ -8,6 +8,7 @@ import type {
 import { DOCUMENT_KIND_LABELS, DOCUMENT_KINDS } from '@contracts';
 import { activeDocument, documentLabel } from '@core';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { useOrganizations } from '@/entities/organization';
 import {
@@ -15,12 +16,16 @@ import {
   useCreateRepresentative,
   useDeleteRepresentative,
   useDeleteRepresentativeDocument,
-  useRepresentatives,
+  useRepresentative,
+  useRepresentativesPage,
   useUpdateRepresentative,
   useUpdateRepresentativeDocument,
 } from '@/entities/representative';
 import { errorMessage } from '@/shared/api/http';
 import { formatDate } from '@/shared/lib/format';
+import { useListParams } from '@/shared/lib/use-list-params';
+import { useMediaQuery } from '@/shared/lib/use-media-query';
+import { cn } from '@/shared/lib/utils';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,13 +39,21 @@ import {
 } from '@/shared/ui/alert-dialog';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import { Card, CardContent } from '@/shared/ui/card';
 import { DataList } from '@/shared/ui/data-list';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog';
 import { Field, FieldLabel } from '@/shared/ui/field';
 import { FormDialog } from '@/shared/ui/form-dialog';
-import { Pencil, Plus, Trash2, Users } from '@/shared/ui/icons';
+import { Pencil, Plus, Trash2, Users, X } from '@/shared/ui/icons';
 import { Input } from '@/shared/ui/input';
+import { FilterSelect, ListToolbar, NothingFound } from '@/shared/ui/list-toolbar';
 import { SimpleSelect } from '@/shared/ui/simple-select';
 import { ListSkeleton } from '@/shared/ui/skeletons';
 import { Textarea } from '@/shared/ui/textarea';
@@ -101,9 +114,17 @@ const toDocumentForm = (row?: RepresentativeDocumentDto): DocumentForm =>
       }
     : EMPTY_DOCUMENT;
 
+const DOC_STATE_OPTIONS = [
+  { value: 'active', label: 'Есть действующий' },
+  { value: 'expiring', label: 'Истекает за 30 дней' },
+  { value: 'expired', label: 'Все истекли' },
+  { value: 'none', label: 'Нет документов' },
+];
+
 /** Справочник представителей: два текста, организация, приказы и доверенности. */
 export function RepresentativesPage() {
-  const representatives = useRepresentatives();
+  const list = useListParams(['organizationId', 'docs'], { sort: 'fullName' });
+  const representatives = useRepresentativesPage(list.query);
   const organizations = useOrganizations();
   const create = useCreateRepresentative();
   const update = useUpdateRepresentative();
@@ -112,7 +133,22 @@ export function RepresentativesPage() {
   const updateDocument = useUpdateRepresentativeDocument();
   const deleteDocument = useDeleteRepresentativeDocument();
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Выбранный представитель — в адресе (?id=…): на карточку ведут ссылки со страницы объекта,
+  // а ?document=new сразу открывает добавление приказа или доверенности
+  const [searchParams, setSearchParams] = useSearchParams();
+  const wide = useMediaQuery('(min-width: 1280px)');
+  const selectedId = searchParams.get('id');
+  const setSelectedId = (id: string | null) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id) next.set('id', id);
+        else next.delete('id');
+        next.delete('document');
+        return next;
+      },
+      { replace: true },
+    );
   const [person, setPerson] = useState<PersonForm>(EMPTY_PERSON);
   const [creating, setCreating] = useState(false);
   const [newPerson, setNewPerson] = useState<PersonForm>(EMPTY_PERSON);
@@ -120,8 +156,11 @@ export function RepresentativesPage() {
   const [editingDocument, setEditingDocument] = useState<RepresentativeDocumentDto | null>(null);
   const [documentForm, setDocumentForm] = useState<DocumentForm>(EMPTY_DOCUMENT);
 
-  const rows = representatives.data ?? [];
-  const selected = rows.find((row) => row.id === selectedId) ?? null;
+  const rows = representatives.data?.items ?? [];
+  // Выбранный может уйти с текущей страницы (поиск, другая страница) — тогда грузим его отдельно
+  const selectedOnPage = rows.find((row) => row.id === selectedId);
+  const selectedById = useRepresentative(selectedOnPage ? '' : (selectedId ?? ''));
+  const selected = selectedOnPage ?? (selectedId ? selectedById.data : undefined) ?? null;
 
   useEffect(() => {
     if (selected) setPerson(toPersonForm(selected));
@@ -177,6 +216,21 @@ export function RepresentativesPage() {
     setDocumentOpen(true);
   };
 
+  const wantsDocument = searchParams.get('document') === 'new';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: открываем один раз, когда карточка загрузилась
+  useEffect(() => {
+    if (!wantsDocument || !selected) return;
+    openDocument();
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('document');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [wantsDocument, selected?.id]);
+
   const submitDocument = () => {
     if (!selected) return;
     if (!documentForm.number.trim()) {
@@ -214,11 +268,185 @@ export function RepresentativesPage() {
       .catch((error) => toast.error(errorMessage(error)));
   };
 
+  // Карточка представителя: на широком экране — панель справа от списка,
+  // на узком — окно (на телефоне Dialog сам становится шторкой снизу)
+  const deleteButton = selected ? (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="ghost" size="icon-sm" title="Удалить представителя">
+          <Trash2 />
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Удалить представителя?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Вместе с приказами и доверенностями. Если он назначен на объект, сначала замените его
+            там.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Отмена</AlertDialogCancel>
+          <AlertDialogAction
+            variant="danger"
+            onClick={() =>
+              remove.mutate(selected.id, {
+                onSuccess: () => {
+                  toast.success('Представитель удалён');
+                  setSelectedId(null);
+                },
+                onError: (error) => toast.error(errorMessage(error)),
+              })
+            }
+          >
+            Удалить
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  ) : null;
+
+  const panelBody = selected ? (
+    <>
+      <Field>
+        <FieldLabel htmlFor="rep-name">ФИО</FieldLabel>
+        <Input
+          id="rep-name"
+          value={person.fullName}
+          onChange={(e) => setPerson({ ...person, fullName: e.target.value })}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="rep-position">Должность</FieldLabel>
+        <Input
+          id="rep-position"
+          value={person.position}
+          onChange={(e) => setPerson({ ...person, position: e.target.value })}
+        />
+      </Field>
+      <Field>
+        <FieldLabel>Организация</FieldLabel>
+        <SimpleSelect
+          value={person.organizationId}
+          onChange={(value) => setPerson({ ...person, organizationId: value })}
+          options={orgOptions}
+          noneLabel="Без организации"
+          aria-label="Организация представителя"
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="rep-header">Полностью для шапки</FieldLabel>
+        <Textarea
+          id="rep-header"
+          value={person.headerText}
+          onChange={(e) => setPerson({ ...person, headerText: e.target.value })}
+          className="min-h-20"
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor="rep-signature">Должность и ФИО для подписи</FieldLabel>
+        <Input
+          id="rep-signature"
+          value={person.signatureText}
+          onChange={(e) => setPerson({ ...person, signatureText: e.target.value })}
+        />
+      </Field>
+      <Button onClick={submitPerson} disabled={update.isPending} className="w-full">
+        Сохранить
+      </Button>
+
+      <div className="flex items-center justify-between border-t pt-3">
+        <div className="text-sm font-medium">Приказы и доверенности</div>
+        <Button variant="outline" size="sm" onClick={() => openDocument()}>
+          <Plus />
+          Добавить
+        </Button>
+      </div>
+      {selected.documents.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Документов нет — акты с датами будут подсвечены.
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {selected.documents.map((document) => {
+            const active = activeDocument([document], today());
+            return (
+              <div
+                key={document.id}
+                className="flex flex-wrap items-start justify-between gap-2 rounded-md border p-2 text-sm"
+              >
+                <div className="min-w-0">
+                  <div>{documentLabel(document)}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {document.validFrom || document.validTo
+                      ? `действует ${formatDate(document.validFrom)} — ${formatDate(document.validTo)}`
+                      : 'срок не указан'}
+                  </div>
+                  {active ? (
+                    <Badge variant="secondary" className="mt-1">
+                      действует сегодня
+                    </Badge>
+                  ) : (
+                    <Badge variant="destructive" className="mt-1">
+                      не действует сегодня
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    title="Изменить документ"
+                    onClick={() => openDocument(document)}
+                  >
+                    <Pencil />
+                  </Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="ghost" size="icon-sm" title="Удалить документ">
+                        <Trash2 />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Удалить документ?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Акты, где он был нужен, станут подсвеченными.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Отмена</AlertDialogCancel>
+                        <AlertDialogAction
+                          variant="danger"
+                          onClick={() =>
+                            deleteDocument.mutate(
+                              { id: selected.id, documentId: document.id },
+                              {
+                                onSuccess: () => toast.success('Документ удалён'),
+                                onError: (error) => toast.error(errorMessage(error)),
+                              },
+                            )
+                          }
+                        >
+                          Удалить
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </>
+  ) : null;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto min-w-0">
-          <h1 className="text-2xl font-semibold">Представители</h1>
+          <h1 className="text-2xl font-bold">Представители</h1>
           <p className="text-sm text-muted-foreground">
             Должность, два текста для шапки и подписи, приказы и доверенности со сроками.
           </p>
@@ -229,35 +457,75 @@ export function RepresentativesPage() {
         </Button>
       </div>
 
+      <ListToolbar
+        search={{
+          value: list.q,
+          onChange: list.setQ,
+          placeholder: 'ФИО, должность, организация',
+          loading: representatives.isFetching && representatives.isPlaceholderData,
+        }}
+        filters={
+          <>
+            <FilterSelect
+              label="Организация"
+              value={list.filters.organizationId}
+              onChange={(v) => list.setFilter('organizationId', v)}
+              options={orgOptions}
+            />
+            <FilterSelect
+              label="Документы"
+              value={list.filters.docs}
+              onChange={(v) => list.setFilter('docs', v)}
+              options={DOC_STATE_OPTIONS}
+            />
+          </>
+        }
+        active={list.active}
+        onReset={list.reset}
+      />
+
       {representatives.isPending ? (
         <ListSkeleton rows={4} />
       ) : (
-        <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <div
+          className={cn(
+            'grid min-w-0 gap-4',
+            selected && wide && 'grid-cols-[minmax(0,1fr)_420px]',
+          )}
+        >
           <DataList
             rows={rows}
             rowKey={(row) => row.id}
             onRowClick={(row) => setSelectedId(row.id)}
+            sort={list.sortProps}
+            pagination={list.pageProps(representatives.data?.total ?? 0)}
+            loading={representatives.isPlaceholderData}
             empty={
-              <Card>
-                <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-                  <Users className="size-8 text-muted-foreground" />
-                  <div>
-                    <div className="font-medium">Представителей пока нет</div>
-                    <div className="text-sm text-muted-foreground">
-                      Добавьте главного инженера, прораба и представителя заказчика.
+              list.active ? (
+                <NothingFound onReset={list.reset} />
+              ) : (
+                <Card>
+                  <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+                    <Users className="size-8 text-muted-foreground" />
+                    <div>
+                      <div className="font-medium">Представителей пока нет</div>
+                      <div className="text-sm text-muted-foreground">
+                        Добавьте главного инженера, прораба и представителя заказчика.
+                      </div>
                     </div>
-                  </div>
-                  <Button onClick={() => setCreating(true)}>
-                    <Plus />
-                    Добавить
-                  </Button>
-                </CardContent>
-              </Card>
+                    <Button onClick={() => setCreating(true)}>
+                      <Plus />
+                      Добавить
+                    </Button>
+                  </CardContent>
+                </Card>
+              )
             }
             columns={[
               {
                 key: 'name',
                 header: 'Представитель',
+                sortKey: 'fullName',
                 mobile: 'title',
                 cell: (row) => (
                   <div className="min-w-0">
@@ -269,6 +537,7 @@ export function RepresentativesPage() {
               {
                 key: 'organization',
                 header: 'Организация',
+                sortKey: 'organization',
                 mobile: 'body',
                 cell: (row) => <span className="text-sm">{row.organization?.name ?? '—'}</span>,
               },
@@ -305,188 +574,24 @@ export function RepresentativesPage() {
             ]}
           />
 
-          {selected ? (
-            <Card className="h-fit min-w-0 xl:sticky xl:top-4">
-              <CardHeader className="flex flex-row items-start gap-2">
-                <CardTitle className="min-w-0 flex-1 text-base">
-                  {selected.fullName}
-                  <div className="text-xs font-normal text-muted-foreground">
-                    {selected.position}
-                  </div>
-                </CardTitle>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="ghost" size="icon-sm" title="Удалить представителя">
-                      <Trash2 />
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Удалить представителя?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Вместе с приказами и доверенностями. Если он назначен на объект, сначала
-                        замените его там.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Отмена</AlertDialogCancel>
-                      <AlertDialogAction
-                        variant="danger"
-                        onClick={() =>
-                          remove.mutate(selected.id, {
-                            onSuccess: () => {
-                              toast.success('Представитель удалён');
-                              setSelectedId(null);
-                            },
-                            onError: (error) => toast.error(errorMessage(error)),
-                          })
-                        }
-                      >
-                        Удалить
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <Field>
-                  <FieldLabel htmlFor="rep-name">ФИО</FieldLabel>
-                  <Input
-                    id="rep-name"
-                    value={person.fullName}
-                    onChange={(e) => setPerson({ ...person, fullName: e.target.value })}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="rep-position">Должность</FieldLabel>
-                  <Input
-                    id="rep-position"
-                    value={person.position}
-                    onChange={(e) => setPerson({ ...person, position: e.target.value })}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel>Организация</FieldLabel>
-                  <SimpleSelect
-                    value={person.organizationId}
-                    onChange={(value) => setPerson({ ...person, organizationId: value })}
-                    options={orgOptions}
-                    noneLabel="Без организации"
-                    aria-label="Организация представителя"
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="rep-header">Полностью для шапки</FieldLabel>
-                  <Textarea
-                    id="rep-header"
-                    value={person.headerText}
-                    onChange={(e) => setPerson({ ...person, headerText: e.target.value })}
-                    className="min-h-20"
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="rep-signature">Должность и ФИО для подписи</FieldLabel>
-                  <Input
-                    id="rep-signature"
-                    value={person.signatureText}
-                    onChange={(e) => setPerson({ ...person, signatureText: e.target.value })}
-                  />
-                </Field>
-                <Button onClick={submitPerson} disabled={update.isPending} className="w-full">
-                  Сохранить
-                </Button>
-
-                <div className="flex items-center justify-between border-t pt-3">
-                  <div className="text-sm font-medium">Приказы и доверенности</div>
-                  <Button variant="outline" size="sm" onClick={() => openDocument()}>
-                    <Plus />
-                    Добавить
-                  </Button>
+          {selected && wide && (
+            <Card className="h-fit min-w-0 gap-0 py-0 xl:sticky xl:top-4">
+              <div className="flex items-start gap-1 border-b px-5 py-4">
+                <div className="min-w-0 flex-1">
+                  <div className="text-base font-semibold">{selected.fullName}</div>
+                  <div className="text-xs text-muted-foreground">{selected.position}</div>
                 </div>
-                {selected.documents.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    Документов нет — акты с датами будут подсвечены.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {selected.documents.map((document) => {
-                      const active = activeDocument([document], today());
-                      return (
-                        <div
-                          key={document.id}
-                          className="flex flex-wrap items-start justify-between gap-2 rounded-md border p-2 text-sm"
-                        >
-                          <div className="min-w-0">
-                            <div>{documentLabel(document)}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {document.validFrom || document.validTo
-                                ? `действует ${formatDate(document.validFrom)} — ${formatDate(document.validTo)}`
-                                : 'срок не указан'}
-                            </div>
-                            {active ? (
-                              <Badge variant="secondary" className="mt-1">
-                                действует сегодня
-                              </Badge>
-                            ) : (
-                              <Badge variant="destructive" className="mt-1">
-                                не действует сегодня
-                              </Badge>
-                            )}
-                          </div>
-                          <div className="flex gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              title="Изменить документ"
-                              onClick={() => openDocument(document)}
-                            >
-                              <Pencil />
-                            </Button>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button variant="ghost" size="icon-sm" title="Удалить документ">
-                                  <Trash2 />
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>Удалить документ?</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    Акты, где он был нужен, станут подсвеченными.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Отмена</AlertDialogCancel>
-                                  <AlertDialogAction
-                                    variant="danger"
-                                    onClick={() =>
-                                      deleteDocument.mutate(
-                                        { id: selected.id, documentId: document.id },
-                                        {
-                                          onSuccess: () => toast.success('Документ удалён'),
-                                          onError: (error) => toast.error(errorMessage(error)),
-                                        },
-                                      )
-                                    }
-                                  >
-                                    Удалить
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          ) : (
-            <Card className="h-fit">
-              <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                Выберите представителя в списке, чтобы изменить тексты и документы.
-              </CardContent>
+                {deleteButton}
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Закрыть панель"
+                  onClick={() => setSelectedId(null)}
+                >
+                  <X />
+                </Button>
+              </div>
+              <div className="space-y-3 px-5 py-4">{panelBody}</div>
             </Card>
           )}
         </div>
@@ -527,12 +632,33 @@ export function RepresentativesPage() {
         </Field>
       </FormDialog>
 
+      <Dialog
+        open={Boolean(selected) && !wide}
+        onOpenChange={(open) => !open && setSelectedId(null)}
+      >
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader className="flex-row items-start gap-1 pr-8 text-left">
+            <div className="min-w-0 flex-1">
+              <DialogTitle>{selected?.fullName}</DialogTitle>
+              <DialogDescription>{selected?.position}</DialogDescription>
+            </div>
+            {deleteButton}
+          </DialogHeader>
+          <div className="space-y-3">{panelBody}</div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={documentOpen} onOpenChange={setDocumentOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {editingDocument ? 'Приказ или доверенность' : 'Новый документ'}
+              {editingDocument ? 'Приказ или доверенность' : 'Новый приказ или доверенность'}
             </DialogTitle>
+            {selected && (
+              <DialogDescription>
+                {selected.fullName}, {selected.position}
+              </DialogDescription>
+            )}
           </DialogHeader>
           <div className="space-y-3">
             <Field>

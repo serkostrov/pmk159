@@ -6,6 +6,7 @@ import type {
 } from '@contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
+import { type PagedParams, usePagedQuery } from '@/shared/api/paged';
 
 export const organizationsKey = ['organizations'] as const;
 
@@ -41,4 +42,9 @@ export function useImportOrganizations() {
     mutationFn: (body: OrganizationsImport) =>
       http<OrganizationsImportResult>('/organizations/import', { method: 'POST', body }),
   });
+}
+
+/** Страница списка с поиском, сортировкой и фильтрами (параметры — из useListParams). */
+export function useOrganizationsPage(query: PagedParams) {
+  return usePagedQuery<OrganizationDto>(organizationsKey, '/organizations/page', query);
 }

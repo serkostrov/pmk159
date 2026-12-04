@@ -6,6 +6,7 @@ import type {
 } from '@contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
+import { type PagedParams, usePagedQuery } from '@/shared/api/paged';
 
 export const representativesKey = ['representatives'] as const;
 
@@ -77,4 +78,9 @@ export function useDeleteRepresentativeDocument() {
     mutationFn: ({ id, documentId }: { id: string; documentId: string }) =>
       http<void>(`/representatives/${id}/documents/${documentId}`, { method: 'DELETE' }),
   });
+}
+
+/** Страница списка с поиском, сортировкой и фильтрами (параметры — из useListParams). */
+export function useRepresentativesPage(query: PagedParams) {
+  return usePagedQuery<RepresentativeDto>(representativesKey, '/representatives/page', query);
 }

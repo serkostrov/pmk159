@@ -255,7 +255,7 @@ export function ImportNewPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold">Загрузка сметы или КС-2</h1>
+          <h1 className="text-2xl font-bold">Загрузка сметы или КС-2</h1>
           <p className="text-sm text-muted-foreground">
             Файл разбирается здесь же, в браузере: проверьте колонки и строки до сохранения.
           </p>

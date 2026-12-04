@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { z } from 'zod';
 import {
@@ -8,13 +19,17 @@ import {
   type OrganizationDto,
   type OrganizationsImportResult,
   objectInputSchema,
+  objectListQuerySchema,
   objectRepresentativesSchema,
   organizationInputSchema,
+  organizationListQuerySchema,
   organizationsImportSchema,
+  type Page,
   type RepresentativeDocumentDto,
   type RepresentativeDto,
   representativeDocumentInputSchema,
   representativeInputSchema,
+  representativeListQuerySchema,
 } from '../../contracts/index.js';
 import { ObjectsService } from './objects.service.js';
 import { OrganizationsService } from './organizations.service.js';
@@ -25,9 +40,19 @@ import { RepresentativesService } from './representatives.service.js';
 export class OrganizationsController {
   constructor(private readonly organizations: OrganizationsService) {}
 
+  /** Весь справочник — для выпадающих списков. */
   @Get()
   list(): Promise<OrganizationDto[]> {
     return this.organizations.list();
+  }
+
+  /** Страница справочника с поиском, сортировкой и фильтрами. */
+  @Get('page')
+  page(
+    @Query({ schema: organizationListQuerySchema })
+    query: z.output<typeof organizationListQuerySchema>,
+  ): Promise<Page<OrganizationDto>> {
+    return this.organizations.page(query);
   }
 
   @Post('import')
@@ -70,6 +95,13 @@ export class ObjectsController {
   @Get()
   list(): Promise<ObjectListItem[]> {
     return this.objects.list();
+  }
+
+  @Get('page')
+  page(
+    @Query({ schema: objectListQuerySchema }) query: z.output<typeof objectListQuerySchema>,
+  ): Promise<Page<ObjectListItem>> {
+    return this.objects.page(query);
   }
 
   @Get(':id')
@@ -116,6 +148,14 @@ export class RepresentativesController {
   @Get()
   list(): Promise<RepresentativeDto[]> {
     return this.representatives.list();
+  }
+
+  @Get('page')
+  page(
+    @Query({ schema: representativeListQuerySchema })
+    query: z.output<typeof representativeListQuerySchema>,
+  ): Promise<Page<RepresentativeDto>> {
+    return this.representatives.page(query);
   }
 
   @Get(':id')

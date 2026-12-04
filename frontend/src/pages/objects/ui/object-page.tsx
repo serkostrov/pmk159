@@ -153,7 +153,7 @@ export function ObjectPage() {
         </Button>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold">{data.name}</h1>
+            <h1 className="text-2xl font-bold">{data.name}</h1>
             {data.institutionType && <Badge variant="outline">{data.institutionType}</Badge>}
           </div>
           <p className="text-sm text-muted-foreground">{data.address ?? 'Адрес не указан'}</p>
@@ -197,9 +197,9 @@ export function ObjectPage() {
       </div>
 
       {data.warnings.length > 0 && (
-        <Card className="border-amber-500/40 bg-amber-50/50 dark:bg-amber-950/10">
+        <Card className="border-warning/40 bg-warning-soft/60">
           <CardContent className="flex gap-3 py-3">
-            <TriangleAlertIcon className="mt-0.5 size-5 shrink-0 text-amber-600" />
+            <TriangleAlertIcon className="mt-0.5 size-5 shrink-0 text-warning" />
             <ul className="space-y-1 text-sm">
               {data.warnings.map((warning) => (
                 <li key={warning}>{warning}</li>
@@ -275,24 +275,40 @@ export function ObjectPage() {
                 const docs = assignment.representative.documents;
                 const active = activeDocument(docs, today());
                 return (
+                  // Строка ведёт на карточку представителя: там приказы и доверенности
                   <div
                     key={role}
-                    className="flex flex-wrap items-start justify-between gap-2 border-b pb-3 last:border-0 last:pb-0"
+                    className="relative -mx-3 flex flex-wrap items-start justify-between gap-2 rounded-xl border-b px-3 py-2 transition-colors last:border-0 hover:bg-accent/70"
                   >
                     <div className="min-w-0">
                       <div className="text-xs text-muted-foreground">
                         {REPRESENTATIVE_ROLE_LABELS[role]}
                       </div>
-                      <div className="font-medium">{assignment.representative.fullName}</div>
+                      <Link
+                        to={`/representatives?id=${assignment.representative.id}`}
+                        className="font-medium outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/40"
+                      >
+                        {assignment.representative.fullName}
+                      </Link>
                       <div className="text-sm text-muted-foreground">
                         {assignment.representative.position}
                       </div>
                     </div>
-                    <div className="text-right text-xs">
+                    <div className="flex flex-col items-end gap-1.5 text-right text-xs">
                       {active ? (
                         <Badge variant="secondary">{documentLabel(active)}</Badge>
                       ) : (
-                        <Badge variant="destructive">Нет действующего документа</Badge>
+                        <>
+                          <Badge variant="destructive">Нет действующего документа</Badge>
+                          <Button size="sm" variant="outline" className="relative z-10" asChild>
+                            <Link
+                              to={`/representatives?id=${assignment.representative.id}&document=new`}
+                            >
+                              <Plus />
+                              Добавить приказ или доверенность
+                            </Link>
+                          </Button>
+                        </>
                       )}
                     </div>
                   </div>

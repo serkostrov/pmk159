@@ -15,12 +15,14 @@ import { toast } from 'sonner';
 import { useImportOrganizations } from '@/entities/organization';
 import { FileDropzone } from '@/features/import-file';
 import { errorMessage } from '@/shared/api/http';
+import { filterByQuery } from '@/shared/lib/search';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { DataList } from '@/shared/ui/data-list';
 import { Field, FieldLabel } from '@/shared/ui/field';
 import { ArrowLeft, CheckCircle2, Upload } from '@/shared/ui/icons';
+import { ListToolbar } from '@/shared/ui/list-toolbar';
 import { NumberInput } from '@/shared/ui/number-input';
 import { SimpleSelect } from '@/shared/ui/simple-select';
 
@@ -63,6 +65,7 @@ const detect = (grid: Grid): { headerRow: number; mapping: Mapping } => {
 
 /** Импорт списка организаций: та же разметка колонок, что у смет, но свои роли. */
 export function OrganizationsImportPage() {
+  const [q, setQ] = useState('');
   const navigate = useNavigate();
   const importOrganizations = useImportOrganizations();
   const [loaded, setLoaded] = useState<{
@@ -175,7 +178,7 @@ export function OrganizationsImportPage() {
           </Link>
         </Button>
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold">Импорт организаций</h1>
+          <h1 className="text-2xl font-bold">Импорт организаций</h1>
           <p className="text-sm text-muted-foreground">
             Загрузите список генподрядчиков из Excel и укажите, где наименование, ИНН и ОГРН.
           </p>
@@ -287,9 +290,9 @@ export function OrganizationsImportPage() {
           )}
 
           {result && (
-            <Card className="border-emerald-500/40">
+            <Card className="border-success/40">
               <CardContent className="flex flex-wrap items-center gap-3 py-3 text-sm">
-                <CheckCircle2 className="size-5 text-emerald-600" />
+                <CheckCircle2 className="size-5 text-success" />
                 <div>
                   <div className="font-medium">Импорт завершён</div>
                   <div className="text-muted-foreground">
@@ -310,8 +313,13 @@ export function OrganizationsImportPage() {
             </Card>
           )}
 
+          <ListToolbar
+            search={{ value: q, onChange: setQ, placeholder: 'Наименование, ИНН, ОГРН, адрес' }}
+            active={q ? 1 : 0}
+            onReset={() => setQ('')}
+          />
           <DataList
-            rows={rows}
+            rows={filterByQuery(rows, q, (row) => [row.name, row.inn, row.ogrn, row.address])}
             rowKey={(row) => `${row.inn ?? row.name}-${row.ogrn ?? ''}`}
             pageSize={100}
             columns={[
@@ -319,11 +327,13 @@ export function OrganizationsImportPage() {
                 key: 'name',
                 header: 'Наименование',
                 mobile: 'title',
+                sortValue: (row) => row.name,
                 cell: (row) => <span className="font-medium">{row.name}</span>,
               },
               {
                 key: 'inn',
                 header: 'ИНН',
+                sortValue: (row) => row.inn,
                 cell: (row) => (
                   <span className={innError(row.inn ?? '') ? 'text-destructive' : ''}>
                     {row.inn ?? '—'}

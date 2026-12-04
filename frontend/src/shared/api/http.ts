@@ -75,11 +75,10 @@ export function apiUrl(
   return `/api${path}${params.size ? `?${params}` : ''}`;
 }
 
-/**
- * Скачать файл с API. Через fetch, а не ссылкой: так ошибку (403, 404) можно показать
- * пользователю, а не открывать страницу с JSON.
- */
-export async function download(url: string, init: RequestInit = {}) {
+export type ApiFile = { blob: Blob; name: string };
+
+/** Файл с API в память: ошибку (403, 404) отдаёт как ApiError, имя — из Content-Disposition. */
+export async function fetchFile(url: string, init: RequestInit = {}): Promise<ApiFile> {
   const res = await fetch(url, { credentials: 'include', ...init });
   if (!res.ok) {
     const body = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
@@ -89,7 +88,11 @@ export async function download(url: string, init: RequestInit = {}) {
     res.headers.get('content-disposition')?.match(/filename\*=UTF-8''([^;]+)/)?.[1] ??
       'report.xlsx',
   );
-  const blob = await res.blob();
+  return { blob: await res.blob(), name };
+}
+
+/** Сохранить файл из памяти на диск пользователя. */
+export function saveFile({ blob, name }: ApiFile) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -99,4 +102,12 @@ export async function download(url: string, init: RequestInit = {}) {
     URL.revokeObjectURL(a.href);
     a.remove();
   }, 1000);
+}
+
+/**
+ * Скачать файл с API. Через fetch, а не ссылкой: так ошибку (403, 404) можно показать
+ * пользователю, а не открывать страницу с JSON.
+ */
+export async function download(url: string, init: RequestInit = {}) {
+  saveFile(await fetchFile(url, init));
 }

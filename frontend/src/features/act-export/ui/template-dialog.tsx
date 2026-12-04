@@ -131,7 +131,7 @@ export function TemplateDialog({ open, onOpenChange }: Props) {
             Загрузить шаблон
           </Button>
           {unknown.length > 0 && (
-            <div className="rounded-md border border-amber-500/40 bg-amber-50/50 p-2 text-xs dark:bg-amber-950/10">
+            <div className="rounded-xl bg-warning-soft p-3 text-xs">
               Незнакомые поля: {unknown.join(', ')}. Они останутся пустыми; привязку можно добавить
               вручную через API.
             </div>

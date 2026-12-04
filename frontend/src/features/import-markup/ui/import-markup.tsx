@@ -118,11 +118,11 @@ export function ImportMarkup({
 }
 
 const LEGEND = [
-  ['bg-primary/20', 'Раздел'],
+  ['bg-row-section', 'Раздел'],
   ['bg-muted', 'Подраздел'],
   ['bg-card border', 'Работа'],
-  ['bg-emerald-100 dark:bg-emerald-900/40', 'Материал'],
-  ['bg-amber-100 dark:bg-amber-900/40', 'Поправка'],
+  ['bg-row-material', 'Материал'],
+  ['bg-row-correction', 'Поправка'],
   ['bg-destructive/20', 'Не распознано'],
 ] as const;
 

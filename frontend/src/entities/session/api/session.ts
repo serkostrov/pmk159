@@ -1,5 +1,6 @@
 import type { LoginInput, SessionUser } from '@contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { ApiError, http } from '@/shared/api/http';
 
 export const sessionKey = ['session'] as const;
@@ -23,8 +24,12 @@ export function useSession() {
 /** Пользователь внутри защищённой части приложения — там он всегда есть. */
 export function useCurrentUser(): SessionUser {
   const { data } = useSession();
-  if (!data) throw new Error('useCurrentUser вне RequireAuth');
-  return data;
+  // При выходе сессия обнуляется раньше, чем RequireAuth уводит на вход, и каркас успевает
+  // перерисоваться: на этот кадр отдаём последнего известного пользователя, а не падаем
+  const last = useRef(data);
+  if (data) last.current = data;
+  if (!last.current) throw new Error('useCurrentUser вне RequireAuth');
+  return last.current;
 }
 
 export function useLogin() {
@@ -43,8 +48,10 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => http<void>('/auth/logout', { method: 'POST' }),
     onSettled: () => {
-      qc.clear();
+      // Сначала обнуляем сессию — RequireAuth уведёт на вход. qc.clear() здесь нельзя: он удаляет
+      // и запрос сессии, подписчики остаются на старом объекте и выхода не замечают
       qc.setQueryData(sessionKey, null);
+      qc.removeQueries({ predicate: (query) => query.queryKey[0] !== sessionKey[0] });
     },
   });
 }

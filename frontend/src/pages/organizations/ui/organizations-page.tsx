@@ -7,11 +7,12 @@ import { toast } from 'sonner';
 import {
   useCreateOrganization,
   useDeleteOrganization,
-  useOrganizations,
+  useOrganizationsPage,
   useUpdateOrganization,
 } from '@/entities/organization';
 import { errorMessage } from '@/shared/api/http';
 import { formatDateTime } from '@/shared/lib/format';
+import { useListParams } from '@/shared/lib/use-list-params';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,6 +32,7 @@ import { Field, FieldLabel } from '@/shared/ui/field';
 import { FormDialog } from '@/shared/ui/form-dialog';
 import { Pencil, Plus, Trash2, Upload } from '@/shared/ui/icons';
 import { Input } from '@/shared/ui/input';
+import { FilterSelect, ListToolbar, NothingFound } from '@/shared/ui/list-toolbar';
 import { SimpleSelect } from '@/shared/ui/simple-select';
 import { ListSkeleton } from '@/shared/ui/skeletons';
 import { Textarea } from '@/shared/ui/textarea';
@@ -72,14 +74,15 @@ const kindOptions = ORGANIZATION_KINDS.map((value) => ({
 
 /** Справочник организаций: заказчики, генподрядчики, исполнители, проектировщики. */
 export function OrganizationsPage() {
-  const organizations = useOrganizations();
+  const list = useListParams(['kind'], { sort: 'name' });
+  const organizations = useOrganizationsPage(list.query);
   const create = useCreateOrganization();
   const update = useUpdateOrganization();
   const remove = useDeleteOrganization();
   const [editing, setEditing] = useState<OrganizationDto | 'new' | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
 
-  const rows = organizations.data ?? [];
+  const rows = organizations.data?.items ?? [];
   const hasErrors = Boolean(innError(form.inn) || ogrnError(form.ogrn));
 
   const openNew = () => {
@@ -126,7 +129,7 @@ export function OrganizationsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto min-w-0">
-          <h1 className="text-2xl font-semibold">Организации</h1>
+          <h1 className="text-2xl font-bold">Организации</h1>
           <p className="text-sm text-muted-foreground">
             Заказчики, генподрядчики, исполнители и проектировщики. ИНН и ОГРН проверяются по
             контрольной сумме.
@@ -144,40 +147,67 @@ export function OrganizationsPage() {
         </Button>
       </div>
 
+      <ListToolbar
+        search={{
+          value: list.q,
+          onChange: list.setQ,
+          placeholder: 'Название, ИНН, ОГРН, адрес',
+          loading: organizations.isFetching && organizations.isPlaceholderData,
+        }}
+        filters={
+          <FilterSelect
+            label="Роль"
+            value={list.filters.kind}
+            onChange={(v) => list.setFilter('kind', v)}
+            options={kindOptions}
+          />
+        }
+        active={list.active}
+        onReset={list.reset}
+      />
+
       {organizations.isPending ? (
         <ListSkeleton rows={5} />
       ) : (
         <DataList
           rows={rows}
           rowKey={(row) => row.id}
+          sort={list.sortProps}
+          pagination={list.pageProps(organizations.data?.total ?? 0)}
+          loading={organizations.isPlaceholderData}
           empty={
-            <Card>
-              <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-                <div>
-                  <div className="font-medium">Организаций пока нет</div>
-                  <div className="text-sm text-muted-foreground">
-                    Добавьте вручную или загрузите список генподрядчиков из Excel.
+            list.active ? (
+              <NothingFound onReset={list.reset} />
+            ) : (
+              <Card>
+                <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+                  <div>
+                    <div className="font-medium">Организаций пока нет</div>
+                    <div className="text-sm text-muted-foreground">
+                      Добавьте вручную или загрузите список генподрядчиков из Excel.
+                    </div>
                   </div>
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" asChild>
-                    <Link to="/organizations/import">
-                      <Upload />
-                      Импорт из Excel
-                    </Link>
-                  </Button>
-                  <Button onClick={openNew}>
-                    <Plus />
-                    Добавить
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+                  <div className="flex gap-2">
+                    <Button variant="outline" asChild>
+                      <Link to="/organizations/import">
+                        <Upload />
+                        Импорт из Excel
+                      </Link>
+                    </Button>
+                    <Button onClick={openNew}>
+                      <Plus />
+                      Добавить
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )
           }
           columns={[
             {
               key: 'name',
               header: 'Организация',
+              sortKey: 'name',
               mobile: 'title',
               cell: (row) => (
                 <div className="min-w-0">
@@ -191,6 +221,7 @@ export function OrganizationsPage() {
             {
               key: 'requisites',
               header: 'ИНН / ОГРН',
+              sortKey: 'inn',
               mobile: 'body',
               cell: (row) => (
                 <div className="space-y-0.5 text-xs">
@@ -225,6 +256,7 @@ export function OrganizationsPage() {
             {
               key: 'updated',
               header: 'Обновлено',
+              sortKey: 'updatedAt',
               mobile: 'hidden',
               cell: (row) => (
                 <span className="text-xs text-muted-foreground">

@@ -4,12 +4,14 @@ import type { Response } from 'express';
 import type { z } from 'zod';
 import {
   idSchema,
+  type Page,
   type ReferenceCompareDto,
   type ReferenceImportResult,
   type ReferenceQuarterDto,
   type ReferenceSuggestionsDto,
   type ReferenceWorkDto,
   referenceImportSchema,
+  referenceListQuerySchema,
 } from '../../contracts/index.js';
 import { ReferenceWorksService } from './reference-works.service.js';
 
@@ -21,6 +23,19 @@ export class ReferenceWorksController {
   @Get()
   list(@Query('quarter') quarter?: string): Promise<ReferenceWorkDto[]> {
     return this.works.list(quarter);
+  }
+
+  @Get('page')
+  page(
+    @Query({ schema: referenceListQuerySchema }) query: z.output<typeof referenceListQuerySchema>,
+  ): Promise<Page<ReferenceWorkDto>> {
+    return this.works.page(query);
+  }
+
+  /** Единицы измерения квартала — для фильтра. */
+  @Get('units')
+  units(@Query('quarter') quarter?: string): Promise<string[]> {
+    return this.works.units(quarter || undefined);
   }
 
   @Get('quarters')

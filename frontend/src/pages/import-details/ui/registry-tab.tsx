@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useRegistry } from '@/entities/journal';
 import { apiUrl, download, errorMessage } from '@/shared/api/http';
 import { plural } from '@/shared/lib/format';
+import { filterByQuery } from '@/shared/lib/search';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import { Card, CardContent } from '@/shared/ui/card';
 import { DataList } from '@/shared/ui/data-list';
 import { Download, TriangleAlertIcon } from '@/shared/ui/icons';
+import { ListToolbar, NothingFound } from '@/shared/ui/list-toolbar';
 import { ListSkeleton } from '@/shared/ui/skeletons';
 
 type Props = { importId: string };
@@ -15,6 +17,11 @@ type Props = { importId: string };
 export function RegistryTab({ importId }: Props) {
   const [downloading, setDownloading] = useState(false);
   const registry = useRegistry(importId);
+  const [q, setQ] = useState('');
+  const rows = useMemo(
+    () => filterByQuery(registry.data?.rows ?? [], q, (row) => [row.name]),
+    [registry.data, q],
+  );
 
   const save = async () => {
     setDownloading(true);
@@ -56,10 +63,7 @@ export function RegistryTab({ importId }: Props) {
       </div>
 
       {data.warnings.map((warning) => (
-        <p
-          key={warning}
-          className="flex items-start gap-1.5 text-sm text-amber-700 dark:text-amber-400"
-        >
+        <p key={warning} className="flex items-start gap-1.5 text-sm text-warning">
           <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
           {warning}
         </p>
@@ -91,57 +95,65 @@ export function RegistryTab({ importId }: Props) {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Документы</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DataList
-            rows={data.rows}
-            rowKey={(row) => `${row.kind}-${row.actId ?? 'sro'}`}
-            empty={<p className="text-sm text-muted-foreground">Актов нет — реестр пуст.</p>}
-            columns={[
-              {
-                key: 'number',
-                header: '№',
-                mobile: 'aside',
-                className: 'w-12',
-                cell: (row) => <span className="tabular-nums">{row.number}</span>,
-              },
-              {
-                key: 'name',
-                header: 'Наименование работ',
-                mobile: 'title',
-                cell: (row) => (
-                  <div
-                    className={
-                      row.kind === 'sro'
-                        ? 'max-w-2xl font-medium whitespace-normal'
-                        : 'max-w-2xl whitespace-normal'
-                    }
-                  >
-                    {row.name}
-                  </div>
-                ),
-              },
-              {
-                key: 'copies',
-                header: 'Экз.',
-                mobile: 'meta',
-                className: 'w-16',
-                cell: (row) => <span className="tabular-nums">{row.copies}</span>,
-              },
-              {
-                key: 'sheets',
-                header: 'Листов',
-                mobile: 'meta',
-                className: 'w-20',
-                cell: (row) => <span className="tabular-nums">{row.sheets}</span>,
-              },
-            ]}
-          />
-        </CardContent>
-      </Card>
+      <h3 className="pt-2 text-base font-semibold">Документы</h3>
+      <ListToolbar
+        search={{ value: q, onChange: setQ, placeholder: 'Наименование работ' }}
+        active={q ? 1 : 0}
+        onReset={() => setQ('')}
+      />
+      <DataList
+        rows={rows}
+        rowKey={(row) => `${row.kind}-${row.actId ?? 'sro'}`}
+        empty={
+          q ? (
+            <NothingFound onReset={() => setQ('')} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Актов нет — реестр пуст.</p>
+          )
+        }
+        columns={[
+          {
+            key: 'number',
+            header: '№',
+            mobile: 'aside',
+            className: 'w-12',
+            sortValue: (row) => row.number,
+            cell: (row) => <span className="tabular-nums">{row.number}</span>,
+          },
+          {
+            key: 'name',
+            header: 'Наименование работ',
+            mobile: 'title',
+            sortValue: (row) => row.name,
+            cell: (row) => (
+              <div
+                className={
+                  row.kind === 'sro'
+                    ? 'max-w-2xl font-medium whitespace-normal'
+                    : 'max-w-2xl whitespace-normal'
+                }
+              >
+                {row.name}
+              </div>
+            ),
+          },
+          {
+            key: 'copies',
+            header: 'Экз.',
+            mobile: 'meta',
+            className: 'w-16',
+            cell: (row) => <span className="tabular-nums">{row.copies}</span>,
+          },
+          {
+            key: 'sheets',
+            header: 'Листов',
+            mobile: 'meta',
+            className: 'w-20',
+            sortValue: (row) => row.sheets,
+            cell: (row) => <span className="tabular-nums">{row.sheets}</span>,
+          },
+        ]}
+      />
     </div>
   );
 }

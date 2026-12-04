@@ -8,6 +8,7 @@ import type {
 } from '@contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
+import { type PagedParams, usePagedQuery } from '@/shared/api/paged';
 
 export const referenceKey = ['reference-works'] as const;
 
@@ -55,5 +56,21 @@ export function useReferenceSuggestions(importId: string, quarter?: string | nul
         }`,
       ),
     enabled: Boolean(importId),
+  });
+}
+
+/** Страница списка с поиском, сортировкой и фильтрами (параметры — из useListParams). */
+export function useReferenceWorksPage(query: PagedParams) {
+  return usePagedQuery<ReferenceWorkDto>(referenceKey, '/reference-works/page', query, {
+    enabled: Boolean(query.quarter),
+  });
+}
+
+/** Единицы измерения квартала — для фильтра. */
+export function useReferenceUnits(quarter: string | null) {
+  return useQuery({
+    queryKey: [...referenceKey, 'units', quarter],
+    queryFn: () => http<string[]>('/reference-works/units', { query: { quarter } }),
+    enabled: !!quarter,
   });
 }

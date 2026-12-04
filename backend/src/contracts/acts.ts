@@ -79,6 +79,9 @@ export const actUpdateSchema = z.object({
         code: z.string().trim().max(200).default(''),
         unit: z.string().trim().max(50).default(''),
         qty: z.number().finite().nullable().default(null),
+        // Без них сохранение стёрло бы применённый документ качества и правку его текста
+        qualityDocumentId: z.string().trim().max(100).optional(),
+        qualityText: z.string().trim().max(4000).optional(),
       }),
     )
     .max(500)

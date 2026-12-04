@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { decodeUploadName } from '../../common/files/file-name.js';
 import { FilesService } from '../../common/files/files.service.js';
+import { contains, nullsLast, orderBy, pageArgs, paged, words } from '../../common/list.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import {
   type ColumnMappingDto,
@@ -13,15 +14,17 @@ import {
   type ImportedPositionDto,
   type ImportKind,
   type ImportListItem,
+  type ImportListQuery,
   type ImportMetaDto,
   type ImportObject,
   type ImportPayload,
   type ImportRowKind,
   importPayloadSchema,
+  type Page,
   type RowOverridesDto,
 } from '../../contracts/index.js';
 import { analyzeSheet, COLUMN_ROLE_LABELS, pickSheet, readWorkbook } from '../../core/index.js';
-import type { ImportPosition, Import as ImportRow } from '../../generated/prisma/client.js';
+import type { ImportPosition, Import as ImportRow, Prisma } from '../../generated/prisma/client.js';
 
 /** Сметы и КС-2 небольшие; 20 МБ хватает с запасом. */
 export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
@@ -257,6 +260,35 @@ export class ImportsService {
       },
     });
     return rows.map(listItemOf);
+  }
+
+  /** Страница импортов: поиск по имени файла и объекту; фильтры по типу и объекту. */
+  async page(query: ImportListQuery): Promise<Page<ImportListItem>> {
+    const where: Prisma.ImportWhereInput = {
+      kind: query.kind,
+      objectId: query.objectId === 'none' ? null : query.objectId,
+      AND: words(query.q).map((w) => ({
+        OR: [{ fileName: contains(w) }, { object: { name: contains(w) } }],
+      })),
+    };
+    const sort = query.sort ?? 'createdAt';
+    const dir = query.dir ?? (sort === 'fileName' ? 'asc' : 'desc');
+    const order: Prisma.ImportOrderByWithRelationInput =
+      sort === 'costSum' ? { costSum: nullsLast(dir) } : { [sort]: dir };
+    return paged(
+      query,
+      this.prisma.import.count({ where }),
+      this.prisma.import.findMany({
+        where,
+        orderBy: orderBy(order, dir) as Prisma.ImportOrderByWithRelationInput[],
+        include: {
+          profile: { select: { id: true, name: true } },
+          object: { select: { id: true, name: true } },
+        },
+        ...pageArgs(query),
+      }),
+      listItemOf,
+    );
   }
 
   async get(id: string): Promise<ImportDetails> {

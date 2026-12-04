@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useDeleteProfile, useProfiles, useRenameProfile } from '@/entities/import-profile';
 import { errorMessage } from '@/shared/api/http';
 import { formatDateTime } from '@/shared/lib/format';
+import { filterByQuery } from '@/shared/lib/search';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,6 +25,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Download, Pencil, Plus, Trash2 } from '@/shared/ui/icons';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
+import { ListToolbar, NothingFound } from '@/shared/ui/list-toolbar';
 import { ListSkeleton } from '@/shared/ui/skeletons';
 
 const mappingText = (profile: ImportProfileDto) =>
@@ -57,6 +59,8 @@ export function ProfilesPage() {
   const [name, setName] = useState('');
 
   const rows = profiles.data ?? [];
+  const [q, setQ] = useState('');
+  const shown = filterByQuery(rows, q, (row) => [row.name, row.sheetName]);
 
   const startRename = (profile: ImportProfileDto) => {
     setEditing(profile);
@@ -81,7 +85,7 @@ export function ProfilesPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto min-w-0">
-          <h1 className="text-2xl font-semibold">Профили разметки</h1>
+          <h1 className="text-2xl font-bold">Профили разметки</h1>
           <p className="text-sm text-muted-foreground">
             Запомненная разметка колонок и строк. Применяется сама, когда шапка файла совпадает.
           </p>
@@ -97,35 +101,46 @@ export function ProfilesPage() {
         </Button>
       </div>
 
+      <ListToolbar
+        search={{ value: q, onChange: setQ, placeholder: 'Название профиля или лист' }}
+        active={q ? 1 : 0}
+        onReset={() => setQ('')}
+      />
+
       {profiles.isPending ? (
         <ListSkeleton rows={4} />
       ) : (
         <DataList
-          rows={rows}
+          rows={shown}
           rowKey={(row) => row.id}
           empty={
-            <Card>
-              <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-                <div>
-                  <div className="font-medium">Профилей пока нет</div>
-                  <div className="text-sm text-muted-foreground">
-                    Разметьте файл на экране загрузки и нажмите «Сохранить как профиль».
+            q ? (
+              <NothingFound onReset={() => setQ('')} />
+            ) : (
+              <Card>
+                <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+                  <div>
+                    <div className="font-medium">Профилей пока нет</div>
+                    <div className="text-sm text-muted-foreground">
+                      Разметьте файл на экране загрузки и нажмите «Сохранить как профиль».
+                    </div>
                   </div>
-                </div>
-                <Button asChild>
-                  <Link to="/imports/new">
-                    <Plus />
-                    Загрузить смету или КС-2
-                  </Link>
-                </Button>
-              </CardContent>
-            </Card>
+                  <Button asChild>
+                    <Link to="/imports/new">
+                      <Plus />
+                      Загрузить смету или КС-2
+                    </Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            )
           }
           columns={[
             {
               key: 'name',
               header: 'Профиль',
               mobile: 'title',
+              sortValue: (row) => row.name,
               cell: (row) => (
                 <div className="min-w-0">
                   <div className="font-medium">{row.name}</div>
@@ -146,6 +161,7 @@ export function ProfilesPage() {
             {
               key: 'rows',
               header: 'Правки строк',
+              sortValue: (row) => row.rowRules.length,
               cell: (row) => (
                 <span className="text-muted-foreground">{row.rowRules.length || '—'}</span>
               ),

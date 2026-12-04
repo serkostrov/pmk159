@@ -41,7 +41,8 @@ export function QueryProvider({ children }: { children: ReactNode }) {
     <QueryClientProvider client={client}>
       {children}
       <Suspense>
-        <Devtools buttonPosition="top-right" />
+        {/* Снизу слева: сверху справа она закрывала бургер меню на телефоне */}
+        <Devtools buttonPosition="bottom-right" />
       </Suspense>
     </QueryClientProvider>
   );

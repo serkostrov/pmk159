@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Res,
   StreamableFile,
   UploadedFile,
@@ -21,10 +22,12 @@ import {
   type ImportListItem,
   type ImportProfileDto,
   idSchema,
+  importListQuerySchema,
   importObjectSchema,
   importProfileRenameSchema,
   importProfileSaveSchema,
   importUploadBodySchema,
+  type Page,
 } from '../../contracts/index.js';
 import { ImportProfilesService } from './import-profiles.service.js';
 import { ImportsService, MAX_IMPORT_BYTES } from './imports.service.js';
@@ -37,6 +40,13 @@ export class ImportsController {
   @Get()
   list(): Promise<ImportListItem[]> {
     return this.imports.list();
+  }
+
+  @Get('page')
+  page(
+    @Query({ schema: importListQuerySchema }) query: z.output<typeof importListQuerySchema>,
+  ): Promise<Page<ImportListItem>> {
+    return this.imports.page(query);
   }
 
   /** multipart: файл Excel + поле `payload` — JSON с листом и разметкой. */

@@ -1,6 +1,13 @@
-import { ACT_STATUS_LABELS, ACT_STATUSES, type ActsOverview, type DateMode } from '@contracts';
+import {
+  ACT_STATUS_LABELS,
+  ACT_STATUSES,
+  type ActDto,
+  type ActsOverview,
+  type DateMode,
+} from '@contracts';
 import { materialsText } from '@core';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import {
   ActStatusBadge,
@@ -18,6 +25,8 @@ import { ExportDialog, TemplateDialog } from '@/features/act-export';
 import { QualityApplyDialog } from '@/features/quality-apply';
 import { apiUrl, download, errorMessage } from '@/shared/api/http';
 import { formatDate } from '@/shared/lib/format';
+import { filterByQuery } from '@/shared/lib/search';
+import { useMediaQuery } from '@/shared/lib/use-media-query';
 import { cn } from '@/shared/lib/utils';
 import {
   AlertDialog,
@@ -34,7 +43,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { DataList } from '@/shared/ui/data-list';
+import { type DataColumn, DataList } from '@/shared/ui/data-list';
 import {
   Dialog,
   DialogContent,
@@ -55,11 +64,11 @@ import {
   Pencil,
   Plus,
   RotateCw,
-  Search,
   TriangleAlertIcon,
 } from '@/shared/ui/icons';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
+import { FilterSelect, ListToolbar } from '@/shared/ui/list-toolbar';
 import { NumberInput } from '@/shared/ui/number-input';
 import { SimpleSelect } from '@/shared/ui/simple-select';
 import { ListSkeleton } from '@/shared/ui/skeletons';
@@ -84,10 +93,27 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
-  const [query, setQuery] = useState('');
-  const deferredQuery = useDeferredValue(query);
-  const [section, setSection] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
+  // Поиск и фильтры — в адресе: после страницы акта «назад» возвращает к тому же списку
+  const [params, setParams] = useSearchParams();
+  const query = params.get('q') ?? '';
+  const section = params.get('section');
+  const status = params.get('status');
+  const setParam = (key: string, value: string | null) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+  const setQuery = (value: string) => setParam('q', value);
+  const setSection = (value: string | null) => setParam('section', value);
+  const setStatus = (value: string | null) => setParam('status', value);
+  // Боковая панель помещается рядом с таблицей только на широком экране
+  const wide = useMediaQuery('(min-width: 1280px)');
+  const actHref = (id: string) => `/imports/${importId}/acts/${id}`;
   const [moving, setMoving] = useState<{ positionId: string } | null>(null);
   const [datesOpen, setDatesOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -108,17 +134,18 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
     () => [...new Set(rows.map((act) => act.section).filter((s): s is string => !!s))],
     [rows],
   );
-  const filtered = useMemo(() => {
-    const q = deferredQuery.trim().toLowerCase();
-    return rows.filter((act) => {
-      if (section && act.section !== section) return false;
-      if (status && act.status !== status) return false;
-      if (!q) return true;
-      return [act.number, act.works, act.section, act.subsection]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(q));
-    });
-  }, [rows, section, status, deferredQuery]);
+  const filtered = useMemo(
+    () =>
+      filterByQuery(
+        rows.filter(
+          (act) => (!section || act.section === section) && (!status || act.status === status),
+        ),
+        query,
+        (act) => [act.number, act.works, act.section, act.subsection],
+      ),
+    [rows, section, status, query],
+  );
+  const panelOpen = Boolean(selected && wide);
 
   const allChecked = filtered.length > 0 && filtered.every((act) => checked.has(act.id));
 
@@ -234,36 +261,38 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="mr-auto flex flex-wrap items-center gap-2">
-          <div className="relative w-full sm:w-60">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Номер, работа, раздел"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="pl-8"
-            />
-          </div>
-          <SimpleSelect
-            value={section}
-            onChange={setSection}
-            options={sections.map((s) => ({ value: s, label: s }))}
-            noneLabel="Все разделы"
-            placeholder="Все разделы"
-            className="w-52"
-            aria-label="Раздел"
-          />
-          <SimpleSelect
-            value={status}
-            onChange={setStatus}
-            options={ACT_STATUSES.map((s) => ({ value: s, label: ACT_STATUS_LABELS[s] }))}
-            noneLabel="Все статусы"
-            placeholder="Все статусы"
-            className="w-52"
-            aria-label="Статус"
-          />
-        </div>
+        <ListToolbar
+          className="mr-auto"
+          search={{ value: query, onChange: setQuery, placeholder: 'Номер, работа, раздел' }}
+          filters={
+            <>
+              <FilterSelect
+                label="Раздел"
+                value={section ?? ''}
+                onChange={setSection}
+                options={sections.map((s) => ({ value: s, label: s }))}
+                className="sm:max-w-64"
+              />
+              <FilterSelect
+                label="Статус"
+                value={status ?? ''}
+                onChange={setStatus}
+                options={ACT_STATUSES.map((s) => ({ value: s, label: ACT_STATUS_LABELS[s] }))}
+              />
+            </>
+          }
+          active={(query ? 1 : 0) + (section ? 1 : 0) + (status ? 1 : 0)}
+          onReset={() =>
+            setParams(
+              (prev) => {
+                const next = new URLSearchParams(prev);
+                for (const key of ['q', 'section', 'status']) next.delete(key);
+                return next;
+              },
+              { replace: true },
+            )
+          }
+        />
         <Button variant="outline" onClick={addAct} disabled={create.isPending}>
           <Plus />
           Акт
@@ -366,12 +395,13 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
         {checked.size >= 2 && <span>выбрано {checked.size}</span>}
       </div>
 
-      <div className={cn('grid min-w-0 gap-4', selected && 'xl:grid-cols-[minmax(0,1fr)_420px]')}>
+      <div className={cn('grid min-w-0 gap-4', panelOpen && 'grid-cols-[minmax(0,1fr)_400px]')}>
         <div className="min-w-0 space-y-3">
           <DataList
             rows={filtered}
             rowKey={(act) => act.id}
-            onRowClick={(act) => setSelectedId(act.id)}
+            rowHref={(act) => actHref(act.id)}
+            rowLabel={(act) => `Акт №${act.number}`}
             pageSize={100}
             empty={
               <p className="text-sm text-muted-foreground">
@@ -390,17 +420,13 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
                 ),
                 mobile: 'aside',
                 className: 'w-8',
+                interactive: true,
                 cell: (act) => (
-                  // Промах мимо флажка в его ячейке не должен открывать панель акта
-                  // biome-ignore lint/a11y/noStaticElementInteractions: только гасит клик строки
-                  // biome-ignore lint/a11y/useKeyWithClickEvents: клавиатура работает на самом флажке
-                  <span className="-m-2 inline-flex p-2" onClick={(e) => e.stopPropagation()}>
-                    <Checkbox
-                      checked={checked.has(act.id)}
-                      onCheckedChange={(value) => toggleOne(act.id, value === true)}
-                      aria-label={`Выбрать акт ${act.number}`}
-                    />
-                  </span>
+                  <Checkbox
+                    checked={checked.has(act.id)}
+                    onCheckedChange={(value) => toggleOne(act.id, value === true)}
+                    aria-label={`Выбрать акт ${act.number}`}
+                  />
                 ),
               },
               {
@@ -408,6 +434,7 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
                 header: '№',
                 mobile: 'aside',
                 className: 'w-16',
+                sortValue: (act) => act.number,
                 cell: (act) => (
                   <span className="inline-flex items-center gap-1 font-medium">
                     {act.number}
@@ -418,10 +445,7 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
                       />
                     )}
                     {act.exportedAt && (
-                      <CheckCircle2
-                        className="size-4 text-sky-600"
-                        aria-label="Акт выгружен в Word"
-                      />
+                      <CheckCircle2 className="size-4 text-info" aria-label="Акт выгружен в Word" />
                     )}
                     {act.representativeWarnings.length > 0 && (
                       <span
@@ -429,7 +453,7 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
                         title={act.representativeWarnings.join('\n')}
                         aria-label="Документ представителя не действует на дату акта"
                       >
-                        <TriangleAlertIcon className="size-4 text-amber-600" />
+                        <TriangleAlertIcon className="size-4 text-warning" />
                       </span>
                     )}
                   </span>
@@ -439,6 +463,7 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
                 key: 'works',
                 header: 'п.1 — работы',
                 mobile: 'title',
+                sortValue: (act) => act.works,
                 cell: (act) => (
                   <div className="min-w-0">
                     <div className="whitespace-normal">{act.works}</div>
@@ -453,6 +478,7 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
                 header: 'Даты',
                 mobile: 'meta',
                 className: 'w-40',
+                sortValue: (act) => act.startDate ?? act.endDate,
                 cell: (act) =>
                   act.startDate || act.endDate ? (
                     <span className="text-xs whitespace-nowrap">
@@ -465,35 +491,62 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
                     <span className="text-xs text-muted-foreground">—</span>
                   ),
               },
-              {
-                key: 'materials',
-                header: 'п.3 — материалы',
-                mobile: 'hidden',
-                cell: (act) => (
-                  <div className="max-w-md text-xs whitespace-normal text-muted-foreground">
-                    {materialsText(act.materials)}
-                  </div>
-                ),
-              },
-              {
-                key: 'subsequent',
-                header: 'п.7',
-                mobile: 'hidden',
-                cell: (act) => (
-                  <span className="text-xs whitespace-normal">{act.subsequent ?? '—'}</span>
-                ),
-              },
+              // С открытой панелью таблица уже: второстепенные колонки прячем
+              ...(panelOpen
+                ? []
+                : ([
+                    {
+                      key: 'materials',
+                      header: 'п.3 — материалы',
+                      mobile: 'hidden',
+                      cell: (act: ActDto) => (
+                        <div className="max-w-md text-xs whitespace-normal text-muted-foreground">
+                          {materialsText(act.materials)}
+                        </div>
+                      ),
+                    },
+                    {
+                      key: 'subsequent',
+                      header: 'п.7',
+                      mobile: 'hidden',
+                      cell: (act: ActDto) => (
+                        <span className="text-xs whitespace-normal">{act.subsequent ?? '—'}</span>
+                      ),
+                    },
+                  ] satisfies DataColumn<ActDto>[])),
               {
                 key: 'status',
                 header: 'Статус',
                 mobile: 'aside',
+                sortValue: (act) => ACT_STATUS_LABELS[act.status],
                 cell: (act) => <ActStatusBadge status={act.status} />,
               },
               {
                 key: 'edit',
                 header: '',
                 mobile: 'aside',
-                cell: () => <Pencil className="size-4 text-muted-foreground" aria-hidden />,
+                className: 'w-12',
+                interactive: true,
+                // Карандаш — быстрая правка в панели рядом с реестром; на узком экране
+                // панели нет места, и он ведёт на страницу акта
+                cell: (act) =>
+                  wide ? (
+                    <Button
+                      variant={act.id === selectedId ? 'secondary' : 'ghost'}
+                      size="icon-sm"
+                      aria-label={`Быстрая правка акта ${act.number}`}
+                      title="Быстрая правка сбоку"
+                      onClick={() => setSelectedId(act.id === selectedId ? null : act.id)}
+                    >
+                      <Pencil />
+                    </Button>
+                  ) : (
+                    <Button variant="ghost" size="icon-sm" asChild>
+                      <Link to={actHref(act.id)} aria-label={`Править акт ${act.number}`}>
+                        <Pencil />
+                      </Link>
+                    </Button>
+                  ),
               },
             ]}
           />
@@ -529,10 +582,11 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
           )}
         </div>
 
-        {selected && (
+        {selected && panelOpen && (
           <ActEditor
             importId={importId}
             act={selected}
+            pageHref={actHref(selected.id)}
             onClose={() => setSelectedId(null)}
             onDeleted={() => setSelectedId(null)}
           />

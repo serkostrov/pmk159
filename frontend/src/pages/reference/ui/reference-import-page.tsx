@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useImportReference } from '@/entities/reference';
 import { FileDropzone } from '@/features/import-file';
 import { errorMessage } from '@/shared/api/http';
+import { filterByQuery } from '@/shared/lib/search';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
@@ -13,6 +14,7 @@ import { DataList } from '@/shared/ui/data-list';
 import { Field, FieldLabel } from '@/shared/ui/field';
 import { ArrowLeft, Upload } from '@/shared/ui/icons';
 import { Input } from '@/shared/ui/input';
+import { ListToolbar } from '@/shared/ui/list-toolbar';
 import { NumberInput } from '@/shared/ui/number-input';
 import { SimpleSelect } from '@/shared/ui/simple-select';
 
@@ -46,6 +48,7 @@ const detect = (grid: Grid) => {
 
 /** Импорт квартала «Трансмет» через ту же разметку колонок, что у смет. */
 export function ReferenceImportPage() {
+  const [q, setQ] = useState('');
   const navigate = useNavigate();
   const importWorks = useImportReference();
   const [loaded, setLoaded] = useState<{
@@ -141,7 +144,7 @@ export function ReferenceImportPage() {
           </Link>
         </Button>
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold">Импорт Трансмет</h1>
+          <h1 className="text-2xl font-bold">Импорт Трансмет</h1>
           <p className="text-sm text-muted-foreground">
             Код, наименование и единица. Квартал заменяется целиком.
           </p>
@@ -234,14 +237,35 @@ export function ReferenceImportPage() {
             </CardContent>
           </Card>
 
+          <ListToolbar
+            search={{ value: q, onChange: setQ, placeholder: 'Код или наименование' }}
+            active={q ? 1 : 0}
+            onReset={() => setQ('')}
+          />
           <DataList
-            rows={rows}
+            rows={filterByQuery(rows, q, (row) => [row.code, row.name, row.unit])}
             rowKey={(row) => `${row.code}-${row.name}`}
             pageSize={100}
             columns={[
-              { key: 'code', header: 'Код', cell: (row) => row.code || '—' },
-              { key: 'name', header: 'Наименование', mobile: 'title', cell: (row) => row.name },
-              { key: 'unit', header: 'Ед. изм.', cell: (row) => row.unit || '—' },
+              {
+                key: 'code',
+                header: 'Код',
+                sortValue: (row) => row.code,
+                cell: (row) => row.code || '—',
+              },
+              {
+                key: 'name',
+                header: 'Наименование',
+                mobile: 'title',
+                sortValue: (row) => row.name,
+                cell: (row) => row.name,
+              },
+              {
+                key: 'unit',
+                header: 'Ед. изм.',
+                sortValue: (row) => row.unit,
+                cell: (row) => row.unit || '—',
+              },
             ]}
           />
         </>

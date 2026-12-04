@@ -1,11 +1,12 @@
 import type { ActDto, ActMaterialDto, ActUpdate } from '@contracts';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { ActStatusBadge, useDeleteAct, useUpdateAct } from '@/entities/act';
 import { useReferenceSuggestions } from '@/entities/reference';
-import { ActPreviewDialog } from '@/features/act-export';
 import { errorMessage } from '@/shared/api/http';
 import { formatDateTime } from '@/shared/lib/format';
+import { cn } from '@/shared/lib/utils';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,9 +20,9 @@ import {
 } from '@/shared/ui/alert-dialog';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import { Card } from '@/shared/ui/card';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { FileText, Trash2, TriangleAlertIcon, X } from '@/shared/ui/icons';
+import { ExternalLink, Trash2, TriangleAlertIcon, X } from '@/shared/ui/icons';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { SimpleSelect } from '@/shared/ui/simple-select';
@@ -30,19 +31,49 @@ import { Textarea } from '@/shared/ui/textarea';
 type Props = {
   importId: string;
   act: ActDto | null;
-  onClose: () => void;
+  /**
+   * `panel` — быстрая правка сбоку от реестра (с крестиком и ссылкой на страницу акта);
+   * `page` — панель на странице акта рядом с предпросмотром, во всю высоту.
+   */
+  variant?: 'panel' | 'page';
+  onClose?: () => void;
   onDeleted?: () => void;
+  /** Несохранённые правки — для живого предпросмотра документа */
+  onDraftChange?: (draft: ActUpdate, unsaved: boolean) => void;
+  /** Ссылка на страницу акта (для панели) */
+  pageHref?: string;
 };
 
+/** Поля формы из акта: с ними сравниваем, есть ли несохранённые правки. */
+const formOf = (act: ActDto): ActUpdate => ({
+  number: act.number,
+  numberLocked: act.numberLocked,
+  works: act.works,
+  materials: act.materials,
+  scheme: act.scheme,
+  standards: act.standards,
+  subsequent: act.subsequent,
+  status: act.status,
+  startDate: act.startDate,
+  endDate: act.endDate,
+});
+
 /**
- * Боковая панель акта (frontend/AGENTS.md: подробная карточка — панель на странице,
+ * Редактор акта (frontend/AGENTS.md: подробная карточка — панель на странице,
  * не окно). Каждое поле правится и сохраняется до нового импорта или «Пересобрать».
  */
-export function ActEditor({ importId, act, onClose, onDeleted }: Props) {
+export function ActEditor({
+  importId,
+  act,
+  variant = 'panel',
+  onClose,
+  onDeleted,
+  onDraftChange,
+  pageHref,
+}: Props) {
   const update = useUpdateAct();
   const remove = useDeleteAct();
   const [form, setForm] = useState<ActUpdate>({});
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const referenceData = useReferenceSuggestions(importId);
   const suggestion = referenceData.data?.suggestions.find((item) => item.actId === act?.id);
@@ -55,19 +86,17 @@ export function ActEditor({ importId, act, onClose, onDeleted }: Props) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: зависим только от версии акта
   useEffect(() => {
     if (!act) return;
-    setForm({
-      number: act.number,
-      numberLocked: act.numberLocked,
-      works: act.works,
-      materials: act.materials,
-      scheme: act.scheme,
-      standards: act.standards,
-      subsequent: act.subsequent,
-      status: act.status,
-      startDate: act.startDate,
-      endDate: act.endDate,
-    });
+    setForm(formOf(act));
   }, [act?.id, act?.updatedAt]);
+
+  const dirty = useMemo(
+    () => !!act && form.works !== undefined && JSON.stringify(form) !== JSON.stringify(formOf(act)),
+    [act, form],
+  );
+
+  useEffect(() => {
+    if (act && form.works !== undefined) onDraftChange?.(form, dirty);
+  }, [act, form, dirty, onDraftChange]);
 
   if (!act) return null;
 
@@ -117,41 +146,51 @@ export function ActEditor({ importId, act, onClose, onDeleted }: Props) {
   };
 
   return (
-    <Card className="flex max-h-[calc(100dvh-2rem)] flex-col lg:sticky lg:top-0">
-      <CardHeader className="flex-row items-start justify-between gap-2 border-b pb-3">
-        <div className="min-w-0">
-          <CardTitle className="text-base">Акт №{act.number}</CardTitle>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-            <ActStatusBadge status={act.status} />
-            {act.exportedAt && <Badge variant="secondary">Выгружен</Badge>}
-            <span>
-              {[act.section, act.subsection].filter(Boolean).join(' · ') || 'без раздела'}
-            </span>
+    <Card
+      className={cn(
+        'flex min-h-0 flex-col gap-0 py-0',
+        variant === 'panel' ? 'max-h-[calc(100dvh-4rem)] xl:sticky xl:top-0' : 'h-full',
+      )}
+    >
+      {variant === 'panel' ? (
+        <div className="flex items-start gap-2 border-b px-5 py-4">
+          <div className="min-w-0 flex-1">
+            <div className="text-base font-semibold">Акт №{act.number}</div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+              <ActStatusBadge status={act.status} />
+              {act.exportedAt && <Badge variant="secondary">Выгружен</Badge>}
+              <span className="min-w-0 truncate">
+                {[act.section, act.subsection].filter(Boolean).join(' · ') || 'без раздела'}
+              </span>
+            </div>
           </div>
+          {pageHref && (
+            <Button variant="outline" size="sm" asChild>
+              <Link to={pageHref} title="Страница акта: документ и правка рядом">
+                <ExternalLink />
+                Открыть
+              </Link>
+            </Button>
+          )}
+          {onClose && (
+            <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Закрыть панель">
+              <X />
+            </Button>
+          )}
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setPreviewOpen(true)}
-          title="Предпросмотр Word"
-        >
-          <FileText />
-          Предпросмотр
-        </Button>
-        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Закрыть панель">
-          <X />
-        </Button>
-      </CardHeader>
-      <CardContent className="min-h-0 flex-1 space-y-3 overflow-y-auto pt-3">
+      ) : (
+        <div className="border-b px-5 py-4 text-base font-semibold">Поля акта</div>
+      )}
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
         {act.exportedAt && (
-          <div className="rounded-lg border border-sky-500/40 bg-sky-50/50 p-2.5 text-xs dark:bg-sky-950/10">
+          <div className="rounded-xl bg-info-soft p-3 text-xs">
             Акт выгружен {formatDateTime(act.exportedAt)}. Правки, удаление и объединение
             заблокированы.
           </div>
         )}
         {act.representativeWarnings.length > 0 && (
-          <div className="rounded-lg border border-amber-500/40 bg-amber-50/50 p-2.5 text-xs dark:bg-amber-950/10">
-            <div className="mb-1 flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-400">
+          <div className="rounded-xl bg-warning-soft p-3 text-xs">
+            <div className="mb-1 flex items-center gap-1.5 font-medium text-warning">
               <TriangleAlertIcon className="size-4" />
               Документы представителей
             </div>
@@ -163,10 +202,8 @@ export function ActEditor({ importId, act, onClose, onDeleted }: Props) {
           </div>
         )}
         {suggestion && reference && !act.exportedAt && (
-          <div className="rounded-lg border border-sky-500/40 bg-sky-50/50 p-2.5 text-xs dark:bg-sky-950/10">
-            <div className="mb-1 font-medium text-sky-700 dark:text-sky-400">
-              Трансмет: эталонное название для п.1
-            </div>
+          <div className="rounded-xl bg-info-soft p-3 text-xs">
+            <div className="mb-1 font-medium text-info">Трансмет: эталонное название для п.1</div>
             {suggestion.candidates.length > 1 && (
               <div className="mb-2">
                 <SimpleSelect
@@ -324,8 +361,8 @@ export function ActEditor({ importId, act, onClose, onDeleted }: Props) {
             onChange={(e) => setText('subsequent', e.target.value)}
           />
         </div>
-      </CardContent>
-      <div className="flex items-center gap-2 border-t p-3">
+      </div>
+      <div className="flex items-center gap-2 border-t px-5 py-3">
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button
@@ -352,20 +389,17 @@ export function ActEditor({ importId, act, onClose, onDeleted }: Props) {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        {dirty && !act.exportedAt && (
+          <span className="ml-auto text-xs text-warning">Есть несохранённые правки</span>
+        )}
         <Button
-          className="ml-auto"
+          className={cn(!(dirty && !act.exportedAt) && 'ml-auto')}
           onClick={save}
           disabled={update.isPending || Boolean(act.exportedAt)}
         >
           {act.exportedAt ? 'Выгружен' : update.isPending ? 'Сохраняем…' : 'Сохранить'}
         </Button>
       </div>
-      <ActPreviewDialog
-        importId={importId}
-        act={act}
-        open={previewOpen}
-        onOpenChange={setPreviewOpen}
-      />
     </Card>
   );
 }

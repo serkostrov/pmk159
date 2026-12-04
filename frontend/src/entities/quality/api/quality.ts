@@ -7,6 +7,7 @@ import type {
 } from '@contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
+import { type PagedParams, usePagedQuery } from '@/shared/api/paged';
 
 export const qualityKey = ['quality-documents'] as const;
 
@@ -63,4 +64,9 @@ export function useApplyQuality(importId: string) {
     mutationFn: (body: QualityApply) =>
       http<QualityApplyResult>(`/imports/${importId}/quality/apply`, { method: 'POST', body }),
   });
+}
+
+/** Страница списка с поиском, сортировкой и фильтрами (параметры — из useListParams). */
+export function useQualityDocumentsPage(query: PagedParams) {
+  return usePagedQuery<QualityDocumentDto>(qualityKey, '/quality-documents/page', query);
 }

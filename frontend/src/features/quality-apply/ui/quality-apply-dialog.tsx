@@ -115,7 +115,7 @@ export function QualityApplyDialog({ importId, open, onOpenChange }: Props) {
                         aria-label={`Документ для ${material.name}`}
                       />
                       {material.candidates.length > 1 && (
-                        <div className="mt-1 text-[11px] text-amber-600">
+                        <div className="mt-1 text-[11px] text-warning">
                           Найдено несколько документов — выберите вручную
                         </div>
                       )}

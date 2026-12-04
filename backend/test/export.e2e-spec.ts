@@ -202,6 +202,20 @@ describe('Выгрузка АОСР в Word (e2e)', () => {
       .expect(201);
     expect(uploaded.body.unknown).toEqual([]);
 
+    // Предпросмотр с правками из формы: документ меняется, в базе — ничего
+    const draft = await agent
+      .post(`/api/imports/${importId}/acts/${acts[0].id}/preview`)
+      .send({ works: 'Черновое наименование работ', subsequent: null })
+      .buffer(true)
+      .parse(binaryParser)
+      .expect(200);
+    const draftText = docxText(new PizZip(draft.body).file('word/document.xml')?.asText() ?? '');
+    expect(draftText).toContain('Черновое наименование работ');
+    expect(draftText).not.toContain('Последующая вымышленная работа');
+    const untouched = (await agent.get(`/api/imports/${importId}/acts`).expect(200)).body;
+    expect(untouched[0].works).toBe(acts[0].works);
+    expect(untouched[0].exportedAt).toBeNull();
+
     const exported = await agent
       .get(`/api/imports/${importId}/acts/${acts[0].id}/docx`)
       .buffer(true)

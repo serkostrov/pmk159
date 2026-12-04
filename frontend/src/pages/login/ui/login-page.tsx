@@ -7,11 +7,11 @@ import { useLogin, useSession } from '@/entities/session';
 import { ThemeToggle } from '@/features/theme-toggle';
 import { errorMessage } from '@/shared/api/http';
 import { Button } from '@/shared/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { EmailInput } from '@/shared/ui/email-input';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/shared/ui/field';
-import { Input } from '@/shared/ui/input';
 import { Logo } from '@/shared/ui/logo';
+import { PasswordInput } from '@/shared/ui/password-input';
+import { LoginIllustration } from './login-illustration';
 
 export function LoginPage() {
   const session = useSession();
@@ -32,23 +32,37 @@ export function LoginPage() {
   );
 
   return (
-    <div className="relative flex min-h-dvh items-center justify-center bg-muted/30 p-4">
-      <div className="absolute top-3 right-3">
-        <ThemeToggle />
-      </div>
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle className="sr-only">ИД-Мастер</CardTitle>
-          <CardDescription className="sr-only">Исполнительная документация</CardDescription>
-          <Logo className="[&_svg]:size-11 [&_div:first-child]:text-lg" />
-        </CardHeader>
-        <CardContent>
+    <div className="flex min-h-dvh bg-background">
+      {/* Левая панель — только на широком экране */}
+      <aside className="relative hidden w-[520px] shrink-0 flex-col items-center bg-[linear-gradient(160deg,var(--muted)_0%,var(--background)_55%,var(--primary-soft)_100%)] px-8 py-8 lg:flex">
+        <Logo className="self-start" />
+        <div className="my-auto flex flex-col items-center gap-3 text-center">
+          <h1 className="text-3xl font-bold tracking-tight">С возвращением</h1>
+          <p className="max-w-80 text-muted-foreground">
+            Исполнительная документация из сметы и КС-2 — без ручного переноса
+          </p>
+          <LoginIllustration className="mt-4 w-full max-w-[460px]" />
+        </div>
+        <p className="text-xs text-muted-foreground">АОСР · журнал работ · реестр ИД</p>
+      </aside>
+
+      <main className="relative flex flex-1 items-center justify-center p-6">
+        <div className="absolute top-4 right-4">
+          <ThemeToggle />
+        </div>
+        <div className="w-full max-w-[420px]">
+          <Logo subtitle={false} className="mb-10 lg:hidden" />
+          <h2 className="text-xl font-semibold tracking-tight">Вход в ИД-Мастер</h2>
+          <p className="mt-1.5 mb-8 text-sm text-muted-foreground">
+            Учётную запись выдаёт администратор
+          </p>
           <form onSubmit={onSubmit} noValidate>
             <FieldGroup>
               <Field data-invalid={!!form.formState.errors.email}>
                 <FieldLabel htmlFor="email">Почта</FieldLabel>
                 <EmailInput
                   id="email"
+                  className="h-12 px-3.5 md:text-[15px]"
                   autoFocus
                   autoComplete="username"
                   {...form.register('email', { onChange: () => login.reset() })}
@@ -57,9 +71,9 @@ export function LoginPage() {
               </Field>
               <Field data-invalid={!!form.formState.errors.password}>
                 <FieldLabel htmlFor="password">Пароль</FieldLabel>
-                <Input
+                <PasswordInput
                   id="password"
-                  type="password"
+                  className="h-12 px-3.5 md:text-[15px]"
                   autoComplete="current-password"
                   {...form.register('password')}
                 />
@@ -70,13 +84,13 @@ export function LoginPage() {
                   {errorMessage(login.error)}
                 </p>
               )}
-              <Button type="submit" size="lg" disabled={login.isPending}>
+              <Button type="submit" size="lg" className="mt-1" disabled={login.isPending}>
                 {login.isPending ? 'Входим…' : 'Войти'}
               </Button>
             </FieldGroup>
           </form>
-        </CardContent>
-      </Card>
+        </div>
+      </main>
     </div>
   );
 }

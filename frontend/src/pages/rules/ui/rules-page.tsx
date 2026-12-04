@@ -13,6 +13,7 @@ import {
   useWorkLinks,
 } from '@/entities/rules';
 import { errorMessage } from '@/shared/api/http';
+import { filterByQuery } from '@/shared/lib/search';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,6 +30,8 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Trash2 } from '@/shared/ui/icons';
 import { Input } from '@/shared/ui/input';
+import { SearchInput } from '@/shared/ui/list-toolbar';
+import { Pager } from '@/shared/ui/pager';
 import { SimpleSelect } from '@/shared/ui/simple-select';
 import { Textarea } from '@/shared/ui/textarea';
 
@@ -119,7 +122,7 @@ export function RulesPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Правила актов</h1>
+        <h1 className="text-2xl font-bold">Правила актов</h1>
         <p className="text-sm text-muted-foreground">
           По этим правилам собираются акты. После правки нажмите «Пересобрать акты» в карточке
           импорта.
@@ -165,6 +168,7 @@ export function RulesPage() {
           <RuleList
             rows={links.data ?? []}
             keyOf={(r: WorkLinkDto) => r.id}
+            searchOf={(r: WorkLinkDto) => [r.from, r.to, r.note]}
             render={(r: WorkLinkDto) => (
               <>
                 <Badge variant="outline">{r.field === 'code' ? 'шифр' : 'название'}</Badge>
@@ -212,6 +216,7 @@ export function RulesPage() {
           <RuleList
             rows={places.data ?? []}
             keyOf={(r: PlaceRuleDto) => r.id}
+            searchOf={(r: PlaceRuleDto) => [r.source, r.place]}
             render={(r: PlaceRuleDto) => (
               <>
                 <span className="min-w-0 flex-1 truncate">{r.source}</span>
@@ -264,6 +269,7 @@ export function RulesPage() {
           <RuleList
             rows={sp.data ?? []}
             keyOf={(r: SpRuleDto) => r.id}
+            searchOf={(r: SpRuleDto) => [r.prefix, r.standards]}
             render={(r: SpRuleDto) => (
               <>
                 <Badge variant="secondary">{r.prefix}</Badge>
@@ -287,23 +293,60 @@ export function RulesPage() {
   );
 }
 
+/** Список правил: поиск, когда правил больше пяти, и пагинация под списком. */
 function RuleList<T>({
   rows,
   keyOf,
+  searchOf,
   render,
 }: {
   rows: T[];
   keyOf: (row: T) => string;
+  searchOf: (row: T) => (string | null | undefined)[];
   render: (row: T) => ReactNode;
 }) {
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   if (!rows.length) return <p className="text-sm text-muted-foreground">Правил пока нет.</p>;
+  const shown = filterByQuery(rows, q, searchOf);
+  const pages = Math.max(1, Math.ceil(shown.length / pageSize));
+  const current = Math.min(page, pages);
   return (
-    <ul className="divide-y rounded-lg border">
-      {rows.map((row) => (
-        <li key={keyOf(row)} className="flex items-center gap-2 px-2 py-1.5 text-xs">
-          {render(row)}
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-2">
+      {rows.length > 5 && (
+        <SearchInput
+          value={q}
+          onChange={(value) => {
+            setQ(value);
+            setPage(1);
+          }}
+          placeholder="Поиск по правилам"
+          className="sm:w-80"
+        />
+      )}
+      {shown.length ? (
+        <ul className="divide-y rounded-xl border">
+          {shown.slice((current - 1) * pageSize, current * pageSize).map((row) => (
+            <li key={keyOf(row)} className="flex items-center gap-2 px-3 py-2 text-xs">
+              {render(row)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="py-4 text-center text-sm text-muted-foreground">Ничего не найдено</p>
+      )}
+      <Pager
+        page={current}
+        pageSize={pageSize}
+        total={shown.length}
+        onPage={setPage}
+        onPageSize={(size) => {
+          setPageSize(size);
+          setPage(1);
+        }}
+        className="pt-1"
+      />
+    </div>
   );
 }

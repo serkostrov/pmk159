@@ -61,17 +61,17 @@ function DialogContent({
         data-slot="dialog-content"
         data-size={size}
         className={cn(
-          'fixed z-50 grid gap-4 bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-200 outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+          'fixed z-50 grid gap-4 bg-popover text-sm text-popover-foreground shadow-popover duration-200 outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
           sheet
             ? [
                 // Телефон: шторка снизу
-                'inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-xl p-4 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]',
+                'inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-3xl p-4 pt-6 pb-[max(1rem,env(safe-area-inset-bottom))]',
                 'max-sm:data-open:slide-in-from-bottom max-sm:data-closed:slide-out-to-bottom',
                 // Компьютер: блок посередине
-                'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[88dvh] sm:w-[calc(100%-3rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:p-6 sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95',
+                'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-h-[88dvh] sm:w-[calc(100%-3rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:p-6 sm:data-open:zoom-in-95 sm:data-closed:zoom-out-95',
                 size === 'lg' ? 'sm:max-w-3xl' : 'sm:max-w-xl',
               ]
-            : 'top-1/2 left-1/2 w-full max-w-[min(96vw,1100px)] -translate-x-1/2 -translate-y-1/2 rounded-xl p-2 data-open:zoom-in-95 data-closed:zoom-out-95 sm:p-3',
+            : 'top-1/2 left-1/2 w-full max-w-[min(96vw,1100px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl p-2 data-open:zoom-in-95 data-closed:zoom-out-95 sm:p-3',
           className,
         )}
         {...props}

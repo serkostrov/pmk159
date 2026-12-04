@@ -1,10 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as XLSX from 'xlsx';
+import { contains, orderBy, pageArgs, paged, words } from '../../common/list.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import type {
+  Page,
   ReferenceCompareDto,
   ReferenceImport,
   ReferenceImportResult,
+  ReferenceListQuery,
   ReferenceQuarterDto,
   ReferenceSuggestionsDto,
   ReferenceWorkDto,
@@ -14,7 +17,7 @@ import {
   findReferenceCandidates,
   normalizeWorkCode,
 } from '../../core/index.js';
-import type { ReferenceWork } from '../../generated/prisma/client.js';
+import type { Prisma, ReferenceWork } from '../../generated/prisma/client.js';
 import { ActsService } from '../acts/acts.service.js';
 
 const toDto = (row: ReferenceWork): ReferenceWorkDto => ({
@@ -38,6 +41,40 @@ export class ReferenceWorksService {
       orderBy: [{ quarter: 'desc' }, { code: 'asc' }, { name: 'asc' }],
     });
     return rows.map(toDto);
+  }
+
+  /** Страница квартала: поиск по коду и наименованию (все слова), фильтр по единице измерения. */
+  async page(query: ReferenceListQuery): Promise<Page<ReferenceWorkDto>> {
+    const where: Prisma.ReferenceWorkWhereInput = {
+      quarter: query.quarter,
+      unit: query.unit,
+      AND: words(query.q).map((w) => ({ OR: [{ code: contains(w) }, { name: contains(w) }] })),
+    };
+    const sort = query.sort ?? 'code';
+    const dir = query.dir ?? 'asc';
+    return paged(
+      query,
+      this.prisma.referenceWork.count({ where }),
+      this.prisma.referenceWork.findMany({
+        where,
+        orderBy: orderBy(
+          { [sort]: dir } as Prisma.ReferenceWorkOrderByWithRelationInput,
+          dir,
+        ) as Prisma.ReferenceWorkOrderByWithRelationInput[],
+        ...pageArgs(query),
+      }),
+      toDto,
+    );
+  }
+
+  /** Единицы измерения квартала — для фильтра. */
+  async units(quarter?: string): Promise<string[]> {
+    const rows = await this.prisma.referenceWork.groupBy({
+      by: ['unit'],
+      where: { quarter, unit: { not: '' } },
+      orderBy: { unit: 'asc' },
+    });
+    return rows.map((row) => row.unit);
   }
 
   async quarters(): Promise<ReferenceQuarterDto[]> {

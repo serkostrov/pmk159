@@ -4,19 +4,55 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { contains, expiryBounds, orderBy, pageArgs, paged, words } from '../../common/list.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import type {
+  Page,
+  RepresentativeDocState,
   RepresentativeDocumentDto,
   RepresentativeDocumentInput,
   RepresentativeDto,
   RepresentativeInput,
+  RepresentativeListQuery,
 } from '../../contracts/index.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { dbDate, toDocumentDto, toRepresentativeDto } from './directory.mappers.js';
 
 const include = {
   organization: { select: { id: true, name: true } },
   documents: { orderBy: { validFrom: 'desc' } },
 } as const;
+
+/** Условие на представителя по состоянию его приказов и доверенностей. */
+function docsWhere(state: RepresentativeDocState): Prisma.RepresentativeWhereInput {
+  const { today, soon } = expiryBounds();
+  const active: Prisma.RepresentativeDocumentWhereInput = {
+    AND: [
+      { OR: [{ validFrom: null }, { validFrom: { lte: today } }] },
+      { OR: [{ validTo: null }, { validTo: { gte: today } }] },
+    ],
+  };
+  switch (state) {
+    case 'none':
+      return { documents: { none: {} } };
+    case 'expired':
+      return { documents: { some: {}, none: active } };
+    case 'active':
+      return { documents: { some: active } };
+    case 'expiring':
+      // Действует сейчас, но все действующие документы кончаются в ближайшие 30 дней
+      return {
+        AND: [
+          { documents: { some: { AND: [active, { validTo: { gte: today, lte: soon } }] } } },
+          {
+            documents: {
+              none: { AND: [active, { OR: [{ validTo: null }, { validTo: { gt: soon } }] }] },
+            },
+          },
+        ],
+      };
+  }
+}
 
 @Injectable()
 export class RepresentativesService {
@@ -28,6 +64,38 @@ export class RepresentativesService {
       include,
     });
     return rows.map(toRepresentativeDto);
+  }
+
+  /** Страница справочника: поиск по ФИО, должности и организации; фильтры по организации и документам. */
+  async page(query: RepresentativeListQuery): Promise<Page<RepresentativeDto>> {
+    const where: Prisma.RepresentativeWhereInput = {
+      organizationId: query.organizationId,
+      AND: [
+        ...words(query.q).map((w) => ({
+          OR: [
+            { fullName: contains(w) },
+            { position: contains(w) },
+            { organization: { name: contains(w) } },
+          ],
+        })),
+        ...(query.docs ? [docsWhere(query.docs)] : []),
+      ],
+    };
+    const sort = query.sort ?? 'fullName';
+    const dir = query.dir ?? (sort === 'updatedAt' ? 'desc' : 'asc');
+    const order: Prisma.RepresentativeOrderByWithRelationInput =
+      sort === 'organization' ? { organization: { name: dir } } : { [sort]: dir };
+    return paged(
+      query,
+      this.prisma.representative.count({ where }),
+      this.prisma.representative.findMany({
+        where,
+        orderBy: orderBy(order, dir) as Prisma.RepresentativeOrderByWithRelationInput[],
+        include,
+        ...pageArgs(query),
+      }),
+      toRepresentativeDto,
+    );
   }
 
   async get(id: string): Promise<RepresentativeDto> {

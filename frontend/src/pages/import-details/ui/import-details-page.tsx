@@ -1,11 +1,10 @@
-import type { ImportedPositionDto } from '@contracts';
 import { parseDateRu } from '@core';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { ImportKindBadge, useDeleteImport, useImport, useSetImportObject } from '@/entities/import';
 import { useObjects } from '@/entities/object';
 import { apiUrl, download, errorMessage } from '@/shared/api/http';
-import { formatDate, formatDateTime, formatMoney, formatNumber, plural } from '@/shared/lib/format';
+import { formatDate, formatDateTime, formatMoney, plural } from '@/shared/lib/format';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,10 +16,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/shared/ui/alert-dialog';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
-import { DataList } from '@/shared/ui/data-list';
 import {
   ArrowLeft,
   CircleCheck,
@@ -35,17 +32,14 @@ import { SimpleSelect } from '@/shared/ui/simple-select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { ActsList } from './acts-list';
 import { JournalTab } from './journal-tab';
+import { PositionsTab } from './positions-tab';
 import { RegistryTab } from './registry-tab';
-
-const KIND_LABEL: Record<ImportedPositionDto['kind'], string> = {
-  work: 'Работа',
-  correction: 'Поправка',
-  material: 'Материал',
-};
 
 export function ImportDetailsPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  // Вкладка — в адресе: со страницы акта «назад» возвращает на ту же вкладку
+  const [searchParams, setSearchParams] = useSearchParams();
   const detail = useImport(id);
   const remove = useDeleteImport();
   const objects = useObjects();
@@ -98,7 +92,7 @@ export function ImportDetailsPage() {
               Импорты
             </Link>
           </Button>
-          <h1 className="truncate text-2xl font-semibold" title={data.fileName}>
+          <h1 className="truncate text-2xl font-bold" title={data.fileName}>
             {data.fileName}
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
@@ -221,7 +215,7 @@ export function ImportDetailsPage() {
             <dt className="text-muted-foreground">Итоговая строка</dt>
             <dd>
               {data.totalMatch ? (
-                <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1.5 text-success">
                   <CircleCheck className="size-4" />
                   {data.totalMatch.label}: {formatMoney(data.totalMatch.value)}
                 </span>
@@ -240,7 +234,7 @@ export function ImportDetailsPage() {
             </p>
           )}
           {checks.unknownRows.length > 0 && (
-            <p className="flex items-start gap-1.5 text-sm text-amber-700 dark:text-amber-400">
+            <p className="flex items-start gap-1.5 text-sm text-warning">
               <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
               Не распознано строк: {checks.unknownRows.length} (номера{' '}
               {checks.unknownRows
@@ -251,7 +245,7 @@ export function ImportDetailsPage() {
             </p>
           )}
           {checks.incompleteRows.length > 0 && (
-            <p className="text-sm text-amber-700 dark:text-amber-400">
+            <p className="text-sm text-warning">
               Без единицы или количества: {checks.incompleteRows.length}{' '}
               {plural(checks.incompleteRows.length, 'строка', 'строки', 'строк')}
             </p>
@@ -259,7 +253,19 @@ export function ImportDetailsPage() {
         </CardContent>
       </Card>
 
-      <Tabs defaultValue="acts">
+      <Tabs
+        value={searchParams.get('tab') ?? 'acts'}
+        onValueChange={(tab) =>
+          setSearchParams(
+            (prev) => {
+              const next = new URLSearchParams(prev);
+              next.set('tab', tab);
+              return next;
+            },
+            { replace: true },
+          )
+        }
+      >
         <TabsList>
           <TabsTrigger value="acts">Акты АОСР</TabsTrigger>
           <TabsTrigger value="journal">Журнал работ</TabsTrigger>
@@ -280,90 +286,7 @@ export function ImportDetailsPage() {
           <RegistryTab importId={data.id} />
         </TabsContent>
         <TabsContent value="positions">
-          <div className="space-y-2">
-            <h2 className="sr-only">Позиции</h2>
-            <DataList
-              rows={data.positions}
-              rowKey={(row) => String(row.row)}
-              pageSize={100}
-              empty={<p className="text-sm text-muted-foreground">Позиции не распознаны.</p>}
-              columns={[
-                {
-                  key: 'name',
-                  header: 'Наименование',
-                  mobile: 'title',
-                  cell: (row) => (
-                    <div className="min-w-0">
-                      <div className="whitespace-normal">{row.name || '—'}</div>
-                      {row.code && (
-                        <div className="font-mono text-xs text-muted-foreground">{row.code}</div>
-                      )}
-                    </div>
-                  ),
-                },
-                {
-                  key: 'kind',
-                  header: 'Тип',
-                  mobile: 'aside',
-                  cell: (row) => (
-                    <Badge
-                      variant={
-                        row.excluded
-                          ? 'destructive'
-                          : row.kind === 'material'
-                            ? 'secondary'
-                            : row.kind === 'correction'
-                              ? 'outline'
-                              : 'default'
-                      }
-                    >
-                      {row.excluded ? 'Замена' : KIND_LABEL[row.kind]}
-                    </Badge>
-                  ),
-                },
-                {
-                  key: 'section',
-                  header: 'Раздел',
-                  mobile: 'body',
-                  cell: (row) => (
-                    <span className="text-xs text-muted-foreground">
-                      {[row.section, row.subsection].filter(Boolean).join(' · ') || '—'}
-                    </span>
-                  ),
-                },
-                {
-                  key: 'unit',
-                  header: 'Ед.',
-                  cell: (row) => row.unit || '—',
-                },
-                {
-                  key: 'qty',
-                  header: 'Кол-во',
-                  cell: (row) => <span className="tabular-nums">{formatNumber(row.qty)}</span>,
-                },
-                {
-                  key: 'price',
-                  header: 'Цена',
-                  cell: (row) => <span className="tabular-nums">{formatMoney(row.price)}</span>,
-                },
-                {
-                  key: 'cost',
-                  header: 'Стоимость',
-                  cell: (row) => (
-                    <span className="tabular-nums font-medium">{formatMoney(row.cost)}</span>
-                  ),
-                },
-                {
-                  key: 'row',
-                  header: 'Стр.',
-                  mobile: 'hidden',
-                  cell: (row) => (
-                    <span className="font-mono text-xs text-muted-foreground">{row.row + 1}</span>
-                  ),
-                },
-              ]}
-            />
-          </div>
+          <PositionsTab positions={data.positions} />
         </TabsContent>
       </Tabs>
     </div>

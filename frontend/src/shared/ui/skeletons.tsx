@@ -111,11 +111,11 @@ export function ObjectSkeleton() {
             <Skeleton className="h-5 w-24 rounded-full" />
             <Skeleton className="h-5 w-28 rounded-full" />
           </div>
-          <Skeleton className="h-9 w-40" />
+          <Skeleton className="h-10 w-40" />
         </div>
         <Skeleton className="h-14 w-24" />
       </Card>
-      <Skeleton className="h-9 w-72" />
+      <Skeleton className="h-10 w-72" />
       <StagesSkeleton />
     </div>
   );
@@ -141,7 +141,7 @@ export function BlockSkeleton({ lines = 4 }: { lines?: number }) {
     <Card aria-busy="true" className="gap-3 p-6">
       <Skeleton className="h-5 w-1/3" />
       {range(lines).map((i) => (
-        <Skeleton key={i} className="h-9" />
+        <Skeleton key={i} className="h-10" />
       ))}
     </Card>
   );
