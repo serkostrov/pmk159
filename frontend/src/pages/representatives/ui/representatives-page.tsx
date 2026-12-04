@@ -273,8 +273,9 @@ export function RepresentativesPage() {
   const deleteButton = selected ? (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="icon-sm" title="Удалить представителя">
+        <Button variant="destructive" className="w-full">
           <Trash2 />
+          Удалить представителя
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -581,7 +582,6 @@ export function RepresentativesPage() {
                   <div className="text-base font-semibold">{selected.fullName}</div>
                   <div className="text-xs text-muted-foreground">{selected.position}</div>
                 </div>
-                {deleteButton}
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -592,6 +592,8 @@ export function RepresentativesPage() {
                 </Button>
               </div>
               <div className="space-y-3 px-5 py-4">{panelBody}</div>
+              {/* Удаление — отдельно внизу, подальше от крестика */}
+              <div className="border-t px-5 py-4">{deleteButton}</div>
             </Card>
           )}
         </div>
@@ -642,9 +644,9 @@ export function RepresentativesPage() {
               <DialogTitle>{selected?.fullName}</DialogTitle>
               <DialogDescription>{selected?.position}</DialogDescription>
             </div>
-            {deleteButton}
           </DialogHeader>
           <div className="space-y-3">{panelBody}</div>
+          <div className="border-t pt-4">{deleteButton}</div>
         </DialogContent>
       </Dialog>
 
