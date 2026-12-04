@@ -134,6 +134,7 @@ export type ImportedPositionDto = {
 };
 
 export type ImportProfileRef = { id: string; name: string };
+export type ImportObjectRef = { id: string; name: string };
 
 export type ImportListItem = {
   id: string;
@@ -151,6 +152,9 @@ export type ImportListItem = {
   costSum: number | null;
   totalMatch: { label: string; value: number } | null;
   profile: ImportProfileRef | null;
+  /** Объект, к которому привязан импорт; null — ещё не выбран */
+  objectId: string | null;
+  objectName: string | null;
 };
 
 export type ImportDetails = ImportListItem & {
@@ -164,6 +168,12 @@ export type ImportDetails = ImportListItem & {
   meta: ImportMetaDto;
   positions: ImportedPositionDto[];
 };
+
+/** Привязка импорта к карточке объекта. */
+export const importObjectSchema = z.object({
+  objectId: idSchema.nullable(),
+});
+export type ImportObject = z.infer<typeof importObjectSchema>;
 
 /** Правило строк профиля: начало текста строки (как `rowKey` в core) → тип. */
 export const rowRuleSchema = z.object({

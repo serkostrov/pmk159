@@ -33,6 +33,14 @@ export function useSaveImport() {
   });
 }
 
+/** Привязка импорта к объекту: из карточки берутся шапка и дата договора. */
+export function useSetImportObject() {
+  return useMutation({
+    mutationFn: ({ id, objectId }: { id: string; objectId: string | null }) =>
+      http<ImportDetails>(`/imports/${id}/object`, { method: 'PATCH', body: { objectId } }),
+  });
+}
+
 export function useDeleteImport() {
   return useMutation({
     mutationFn: (id: string) => http<void>(`/imports/${id}`, { method: 'DELETE' }),

@@ -13,6 +13,7 @@ import {
   type ImportKind,
   type ImportListItem,
   type ImportMetaDto,
+  type ImportObject,
   type ImportPayload,
   type ImportRowKind,
   importPayloadSchema,
@@ -26,6 +27,7 @@ export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 
 type ImportWithProfile = ImportRow & {
   profile: { id: string; name: string } | null;
+  object: { id: string; name: string } | null;
   positions?: ImportPosition[];
 };
 
@@ -85,6 +87,8 @@ const listItemOf = (row: ImportWithProfile): ImportListItem => ({
       ? { label: row.totalLabel, value: row.totalValue }
       : null,
   profile: row.profile ? { id: row.profile.id, name: row.profile.name } : null,
+  objectId: row.object?.id ?? null,
+  objectName: row.object?.name ?? null,
 });
 
 const detailsOf = (row: ImportWithProfile): ImportDetails => ({
@@ -237,6 +241,7 @@ export class ImportsService {
         },
         include: {
           profile: { select: { id: true, name: true } },
+          object: { select: { id: true, name: true } },
           positions: { orderBy: { row: 'asc' } },
         },
       });
@@ -251,7 +256,10 @@ export class ImportsService {
   async list(): Promise<ImportListItem[]> {
     const rows = await this.prisma.import.findMany({
       orderBy: { createdAt: 'desc' },
-      include: { profile: { select: { id: true, name: true } } },
+      include: {
+        profile: { select: { id: true, name: true } },
+        object: { select: { id: true, name: true } },
+      },
     });
     return rows.map(listItemOf);
   }
@@ -261,11 +269,30 @@ export class ImportsService {
       where: { id },
       include: {
         profile: { select: { id: true, name: true } },
+        object: { select: { id: true, name: true } },
         positions: { orderBy: { row: 'asc' } },
       },
     });
     if (!row) throw new NotFoundException('Импорт не найден');
     return detailsOf(row);
+  }
+
+  /** Привязка импорта к объекту: дата договора станет стартом расстановки дат. */
+  async setObject(id: string, body: ImportObject): Promise<ImportDetails> {
+    const row = await this.prisma.import.findUnique({ where: { id }, select: { id: true } });
+    if (!row) throw new NotFoundException('Импорт не найден');
+    if (body.objectId) {
+      const object = await this.prisma.constructionObject.findUnique({
+        where: { id: body.objectId },
+        select: { id: true },
+      });
+      if (!object) throw new BadRequestException('Объект не найден');
+    }
+    await this.prisma.$transaction([
+      this.prisma.import.update({ where: { id }, data: { objectId: body.objectId } }),
+      this.prisma.act.updateMany({ where: { importId: id }, data: { objectId: body.objectId } }),
+    ]);
+    return this.get(id);
   }
 
   async openFile(id: string) {

@@ -17,7 +17,7 @@ import {
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { Trash2, X } from '@/shared/ui/icons';
+import { Trash2, TriangleAlertIcon, X } from '@/shared/ui/icons';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { SimpleSelect } from '@/shared/ui/simple-select';
@@ -113,6 +113,19 @@ export function ActEditor({ act, onClose, onDeleted }: Props) {
         </Button>
       </CardHeader>
       <CardContent className="min-h-0 flex-1 space-y-3 overflow-y-auto pt-3">
+        {act.representativeWarnings.length > 0 && (
+          <div className="rounded-lg border border-amber-500/40 bg-amber-50/50 p-2.5 text-xs dark:bg-amber-950/10">
+            <div className="mb-1 flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-400">
+              <TriangleAlertIcon className="size-4" />
+              Документы представителей
+            </div>
+            <ul className="list-inside list-disc space-y-1">
+              {act.representativeWarnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="grid grid-cols-[110px_1fr] gap-2">
           <div className="space-y-1">
             <Label htmlFor="act-number">Номер</Label>

@@ -21,6 +21,7 @@ import {
   type ImportListItem,
   type ImportProfileDto,
   idSchema,
+  importObjectSchema,
   importProfileRenameSchema,
   importProfileSaveSchema,
   importUploadBodySchema,
@@ -52,6 +53,15 @@ export class ImportsController {
   @Get(':id')
   get(@Param('id', { schema: idSchema }) id: string): Promise<ImportDetails> {
     return this.imports.get(id);
+  }
+
+  /** Связать импорт с объектом: из карточки берутся шапка и дата договора. */
+  @Patch(':id/object')
+  setObject(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: importObjectSchema }) body: z.output<typeof importObjectSchema>,
+  ): Promise<ImportDetails> {
+    return this.imports.setObject(id, body);
   }
 
   /** Исходный файл — чтобы скачать и сверить с тем, что загружали. */

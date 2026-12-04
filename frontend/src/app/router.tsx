@@ -18,6 +18,13 @@ const ImportDetailsPage = page(() => import('@/pages/import-details'), 'ImportDe
 const ProfilesPage = page(() => import('@/pages/profiles'), 'ProfilesPage');
 const RulesPage = page(() => import('@/pages/rules'), 'RulesPage');
 const ObjectsPage = page(() => import('@/pages/objects'), 'ObjectsPage');
+const ObjectPage = page(() => import('@/pages/objects'), 'ObjectPage');
+const OrganizationsPage = page(() => import('@/pages/organizations'), 'OrganizationsPage');
+const OrganizationsImportPage = page(
+  () => import('@/pages/organizations'),
+  'OrganizationsImportPage',
+);
+const RepresentativesPage = page(() => import('@/pages/representatives'), 'RepresentativesPage');
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<PageLoader />}>{children}</Suspense>;
@@ -82,6 +89,38 @@ export const router = createBrowserRouter([
             element: (
               <Lazy>
                 <ObjectsPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'objects/:id',
+            element: (
+              <Lazy>
+                <ObjectPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'organizations',
+            element: (
+              <Lazy>
+                <OrganizationsPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'organizations/import',
+            element: (
+              <Lazy>
+                <OrganizationsImportPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'representatives',
+            element: (
+              <Lazy>
+                <RepresentativesPage />
               </Lazy>
             ),
           },

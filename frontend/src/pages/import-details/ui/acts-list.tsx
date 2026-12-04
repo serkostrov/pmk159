@@ -370,6 +370,15 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
                         aria-label="Номер зафиксирован"
                       />
                     )}
+                    {act.representativeWarnings.length > 0 && (
+                      <span
+                        role="img"
+                        title={act.representativeWarnings.join('\n')}
+                        aria-label="Документ представителя не действует на дату акта"
+                      >
+                        <TriangleAlertIcon className="size-4 text-amber-600" />
+                      </span>
+                    )}
                   </span>
                 ),
               },
@@ -526,7 +535,7 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1">
-              <Label htmlFor="dates-start">Начало (пусто — с начала периода)</Label>
+              <Label htmlFor="dates-start">Начало (пусто — с даты договора объекта)</Label>
               <Input
                 id="dates-start"
                 type="date"
@@ -536,7 +545,8 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
                 onChange={(e) => setDateForm((f) => ({ ...f, startDate: e.target.value }))}
               />
               <p className="text-xs text-muted-foreground">
-                TODO(заказчик): дата из договора появится с карточкой объекта на этапе 4.
+                Без объекта или договора — с начала периода. Договор раньше периода — тоже с начала
+                периода: даты не выходят за КС-2.
               </p>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">

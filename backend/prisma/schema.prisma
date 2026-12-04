@@ -47,33 +47,33 @@ model Session {
 
 /// Загруженная смета или КС-2: файл на диске + разобранные позиции (этап 1).
 model Import {
-  id         String @id @default(uuid()) @db.Uuid
-  fileName   String
+  id           String @id @default(uuid()) @db.Uuid
+  fileName     String
   /// Ключ файла в FilesService (`imports/<uuid>`)
-  fileKey    String
-  fileSize   Int
+  fileKey      String
+  fileSize     Int
   /// ks2 | estimate | unknown
-  kind       String
+  kind         String
   /// Лист, с которого разобраны позиции
-  sheetName  String
-  sheetNames Json
-  header     Json
-  mapping    Json
+  sheetName    String
+  sheetNames   Json
+  header       Json
+  mapping      Json
   /// Уверенность автоопределения по ролям колонок
-  confidence Json
+  confidence   Json
   /// Ручные типы строк: номер строки → тип
   rowOverrides Json
   /// Отпечаток формата (нормализованные заголовки колонок)
-  fingerprint String
-  meta       Json
-  checks     Json
+  fingerprint  String
+  meta         Json
+  checks       Json
 
   positionsCount Int
-  works          Int @default(0)
-  corrections    Int @default(0)
-  materials      Int @default(0)
-  negative       Int @default(0)
-  sections       Int @default(0)
+  works          Int     @default(0)
+  corrections    Int     @default(0)
+  materials      Int     @default(0)
+  negative       Int     @default(0)
+  sections       Int     @default(0)
   costSum        Float?
   totalLabel     String?
   totalValue     Float?
@@ -82,8 +82,12 @@ model Import {
   /// актов вручную их не пересобирает (только «Пересобрать акты»)
   actsBuiltAt DateTime?
 
-  profileId String?       @db.Uuid
+  profileId String?        @db.Uuid
   profile   ImportProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  /// Объект строительства: из него шапка АОСР и дата договора для расстановки дат
+  objectId String?             @db.Uuid
+  object   ConstructionObject? @relation(fields: [objectId], references: [id], onDelete: SetNull)
 
   positions ImportPosition[]
   acts      Act[]
@@ -92,49 +96,50 @@ model Import {
 
   @@index([createdAt])
   @@index([fingerprint])
+  @@index([objectId])
 }
 
 /// Позиция сметы / КС-2 после разбора. Строка файла сохраняется для сверки.
 model ImportPosition {
-  id        String @id @default(uuid()) @db.Uuid
-  importId  String @db.Uuid
-  import    Import @relation(fields: [importId], references: [id], onDelete: Cascade)
-  row       Int
-  kind      String
-  seq       String?
-  pos       String?
-  name      String
-  code      String
-  codeNote  String?
-  unit      String
-  qty       Float?
-  price     Float?
-  cost      Float?
-  section   String?
+  id         String   @id @default(uuid()) @db.Uuid
+  importId   String   @db.Uuid
+  import     Import   @relation(fields: [importId], references: [id], onDelete: Cascade)
+  row        Int
+  kind       String
+  seq        String?
+  pos        String?
+  name       String
+  code       String
+  codeNote   String?
+  unit       String
+  qty        Float?
+  price      Float?
+  cost       Float?
+  section    String?
   subsection String?
-  notes     String[] @default([])
+  notes      String[] @default([])
   /// negative — материал с отрицательным количеством (замена), в акты не идёт
-  excluded  String?
+  excluded   String?
 
   @@index([importId, row])
 }
 
 /// Профиль разметки: запоминается по отпечатку формата, повторная загрузка — без правок.
 model ImportProfile {
-  id          String   @id @default(uuid()) @db.Uuid
-  name        String
-  sheetName   String
-  fingerprint String
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  sheetName    String
+  fingerprint  String
   /// Шапка таблицы и `headerAnchor` — где её нашло автоопределение в исходном файле:
   /// в новом файле шапка сдвигается вместе с найденным заголовком
   header       Json
-  headerAnchor Int  @default(0)
+  headerAnchor Int      @default(0)
   mapping      Json
   /// Правила строк `[{ text, kind }]`: тип строки по началу её текста (номера строк у файлов разные)
-  rowRules     Json @default("[]")
+  rowRules     Json     @default("[]")
   imports      Import[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   @@unique([fingerprint, sheetName])
   @@index([updatedAt])
@@ -143,48 +148,52 @@ model ImportProfile {
 /// Акт освидетельствования скрытых работ (этап 2). Собирается из позиций импорта,
 /// каждое поле правится вручную и сохраняется до нового импорта.
 model Act {
-  id        String @id @default(uuid()) @db.Uuid
-  importId  String @db.Uuid
-  import    Import @relation(fields: [importId], references: [id], onDelete: Cascade)
+  id              String              @id @default(uuid()) @db.Uuid
+  importId        String              @db.Uuid
+  import          Import              @relation(fields: [importId], references: [id], onDelete: Cascade)
+  /// Объект, к которому относится акт: ссылка на карточку объекта, а не копия шапки
+  objectId        String?             @db.Uuid
+  object          ConstructionObject? @relation(fields: [objectId], references: [id], onDelete: SetNull)
   /// Работа, из которой собран акт, — ImportPosition.id (не номер строки файла)
-  workPositionId String
+  workPositionId  String
   /// Номер акта строкой: бывают «4А». Зафиксированный номер не меняется при перенумерации
-  number       String
+  number          String
   /// Номер уже ушёл заказчику — перестановка его не трогает
-  numberLocked Boolean @default(false)
+  numberLocked    Boolean             @default(false)
   /// Раздел и подраздел на момент создания — для фильтров реестра
-  section   String?
-  subsection String?
+  section         String?
+  subsection      String?
   /// п.1 — наименование работ и объём, п.3 — материалы, п.4 — схема, п.6 — СП, п.7 — последующая
-  works    String
-  materials Json  @default("[]")
-  scheme   String?
-  standards String @default("")
-  subsequent String?
-  status   String @default("ready")
-  notes    String[] @default([])
+  works           String
+  materials       Json                @default("[]")
+  scheme          String?
+  standards       String              @default("")
+  subsequent      String?
+  status          String              @default("ready")
+  notes           String[]            @default([])
   /// Даты акта: начало и окончание работ; «расставить даты» не выходит за период КС-2
-  startDate DateTime? @db.Date
-  endDate   DateTime? @db.Date
+  startDate       DateTime?           @db.Date
+  endDate         DateTime?           @db.Date
   /// Ручная перепривязка материалов: материал ← акт, к которому его отнесли вручную
-  manualMaterials Json @default("{}")
+  manualMaterials Json                @default("{}")
   /// Порядок в реестре
-  order    Int  @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  order           Int                 @default(0)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
 
   @@unique([importId, workPositionId])
   @@index([importId, order])
+  @@index([objectId])
 }
 
 /// Связь «работа → последующая работа» для п.7, правит ПТО.
 model WorkLink {
-  id     String   @id @default(uuid()) @db.Uuid
+  id        String   @id @default(uuid()) @db.Uuid
   /// `code` — шифр расценки без сборника («09-08-001-01»), `name` — начало наименования
-  field  String   @default("name")
-  from   String
-  to     String
-  note   String?
+  field     String   @default("name")
+  from      String
+  to        String
+  note      String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -193,19 +202,137 @@ model WorkLink {
 
 /// Место для п.1 в родительном падеже: «Входные группы» → «входной группы».
 model PlaceRule {
-  id     String @id @default(uuid()) @db.Uuid
-  source String @unique
-  place  String
+  id        String   @id @default(uuid()) @db.Uuid
+  source    String   @unique
+  place     String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
 /// Правило СП по сборнику ГЭСН для п.6.
 model SpRule {
-  id        String @id @default(uuid()) @db.Uuid
+  id        String   @id @default(uuid()) @db.Uuid
   /// Две цифры сборника: «09», «46»
-  prefix    String @unique
+  prefix    String   @unique
   standards String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+/// Справочник организаций: заказчики, генподрядчики, исполнители, проектировщики.
+model Organization {
+  id      String  @id @default(uuid()) @db.Uuid
+  name    String
+  /// customer | general_contractor | contractor | designer | other
+  kind    String  @default("other")
+  inn     String? @unique
+  ogrn    String? @unique
+  address String?
+  sro     String?
+  phone   String?
+
+  representatives          Representative[]
+  customerObjects          ConstructionObject[] @relation("ObjectCustomer")
+  generalContractorObjects ConstructionObject[] @relation("ObjectGeneralContractor")
+  contractorObjects        ConstructionObject[] @relation("ObjectContractor")
+  designerObjects          ConstructionObject[] @relation("ObjectDesigner")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@index([kind])
+}
+
+/// Карточка объекта: шапка АОСР, договор и участники.
+model ConstructionObject {
+  id              String    @id @default(uuid()) @db.Uuid
+  name            String
+  address         String?
+  /// ГКУ | ГБУ — тип учреждения заказчика, уходит в шапку акта
+  institutionType String?
+  /// Договор: вид, номер и дата; дата — старт «Расставить даты»
+  contractType    String    @default("Договор субподряда")
+  contractNumber  String?
+  contractDate    DateTime? @db.Date
+  /// Число экземпляров акта
+  copies          Int       @default(4)
+  /// «Дополнительные сведения» по умолчанию
+  additionalInfo  String    @default("нет")
+
+  customerId          String?       @db.Uuid
+  customer            Organization? @relation("ObjectCustomer", fields: [customerId], references: [id], onDelete: SetNull)
+  generalContractorId String?       @db.Uuid
+  generalContractor   Organization? @relation("ObjectGeneralContractor", fields: [generalContractorId], references: [id], onDelete: SetNull)
+  contractorId        String?       @db.Uuid
+  contractor          Organization? @relation("ObjectContractor", fields: [contractorId], references: [id], onDelete: SetNull)
+  designerId          String?       @db.Uuid
+  designer            Organization? @relation("ObjectDesigner", fields: [designerId], references: [id], onDelete: SetNull)
+
+  representatives ObjectRepresentative[]
+  imports         Import[]
+  acts            Act[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+}
+
+/// Представитель: два текста — полностью для шапки и должность с ФИО для подписи.
+model Representative {
+  id            String @id @default(uuid()) @db.Uuid
+  fullName      String
+  position      String
+  /// Полный текст для шапки: должность, ФИО, организация, реквизиты документа
+  headerText    String
+  /// Текст для подписи: должность и ФИО
+  signatureText String
+
+  organizationId String?       @db.Uuid
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  documents   RepresentativeDocument[]
+  assignments ObjectRepresentative[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([fullName])
+  @@index([organizationId])
+}
+
+/// Приказ или доверенность: в акт попадает документ, действующий на дату акта.
+model RepresentativeDocument {
+  id               String         @id @default(uuid()) @db.Uuid
+  representativeId String         @db.Uuid
+  representative   Representative @relation(fields: [representativeId], references: [id], onDelete: Cascade)
+  /// order — приказ, proxy — доверенность
+  kind             String         @default("order")
+  number           String
+  /// Дата выдачи
+  issuedAt         DateTime?      @db.Date
+  /// Срок действия: пусто — бессрочно
+  validFrom        DateTime?      @db.Date
+  validTo          DateTime?      @db.Date
+  note             String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([representativeId, validFrom, validTo])
+}
+
+/// Назначение представителя на роль в объекте. Одна роль — один представитель.
+model ObjectRepresentative {
+  id               String             @id @default(uuid()) @db.Uuid
+  objectId         String             @db.Uuid
+  object           ConstructionObject @relation(fields: [objectId], references: [id], onDelete: Cascade)
+  role             String
+  representativeId String             @db.Uuid
+  representative   Representative     @relation(fields: [representativeId], references: [id], onDelete: Cascade)
+  sort             Int                @default(0)
+
+  @@unique([objectId, role])
+  @@index([representativeId])
 }

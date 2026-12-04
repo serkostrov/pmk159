@@ -18,11 +18,14 @@ import {
   type ActsOverview,
   type ActUpdate,
   type ImportMetaDto,
+  REPRESENTATIVE_ROLE_LABELS,
+  type RepresentativeRole,
 } from '../../contracts/index.js';
 import {
   type ActMaterial,
   assignDates,
   buildActs,
+  documentWarning,
   groupPositions,
   maxDate,
   mergeStandards,
@@ -62,10 +65,67 @@ const isoDate = (value: Date | null) => (value ? value.toISOString().slice(0, 10
 const dbDate = (value: string | null | undefined) =>
   value === null ? null : value ? new Date(`${value}T00:00:00.000Z`) : undefined;
 
+/** Документы представителей, не действующие на дату акта. */
+const warningsFor = (object: ActObject, dates: (string | null)[]): string[] => {
+  if (!object) return [];
+  const warnings: string[] = [];
+  // Документ должен действовать и в начале, и в конце работ: акт подписывают по окончании
+  for (const date of new Set(dates.filter((d): d is string => Boolean(d))))
+    for (const assignment of object.representatives) {
+      const person = assignment.representative;
+      const warning = documentWarning(
+        person.fullName,
+        person.documents.map((d) => ({
+          kind: d.kind,
+          number: d.number,
+          issuedAt: isoDate(d.issuedAt),
+          validFrom: isoDate(d.validFrom),
+          validTo: isoDate(d.validTo),
+        })),
+        date,
+      );
+      if (warning) {
+        const role =
+          REPRESENTATIVE_ROLE_LABELS[assignment.role as RepresentativeRole] ?? assignment.role;
+        warnings.push(`${role}: ${warning}`);
+      }
+    }
+  return [...new Set(warnings)];
+};
+
 const statusOf = (value: string): ActStatusDto =>
   (ACT_STATUSES as readonly string[]).includes(value) ? (value as ActStatusDto) : 'ready';
 
-const toDto = (row: Act): ActDto => ({
+type ActObject = {
+  id: string;
+  name: string;
+  contractDate: Date | null;
+  representatives: {
+    role: string;
+    representative: {
+      fullName: string;
+      documents: {
+        kind: string;
+        number: string;
+        issuedAt: Date | null;
+        validFrom: Date | null;
+        validTo: Date | null;
+      }[];
+    };
+  }[];
+} | null;
+
+const objectInclude = {
+  representatives: {
+    include: {
+      representative: {
+        include: { documents: true },
+      },
+    },
+  },
+} as const;
+
+const toDto = (row: Act, object: ActObject = null): ActDto => ({
   id: row.id,
   importId: row.importId,
   workPositionId: row.workPositionId,
@@ -82,6 +142,9 @@ const toDto = (row: Act): ActDto => ({
   numberLocked: row.numberLocked,
   startDate: isoDate(row.startDate),
   endDate: isoDate(row.endDate),
+  objectId: row.objectId,
+  objectName: object?.name ?? null,
+  representativeWarnings: warningsFor(object, [isoDate(row.startDate), isoDate(row.endDate)]),
   order: row.order,
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
@@ -101,11 +164,14 @@ export class ActsService {
   async list(importId: string): Promise<ActDto[]> {
     await this.ensureImport(importId);
     await this.sync(importId);
-    const rows = await this.prisma.act.findMany({
-      where: { importId },
-      orderBy: [{ order: 'asc' }, { number: 'asc' }],
-    });
-    return rows.map(toDto);
+    const [rows, object] = await Promise.all([
+      this.prisma.act.findMany({
+        where: { importId },
+        orderBy: [{ order: 'asc' }, { number: 'asc' }],
+      }),
+      this.objectOfImport(importId),
+    ]);
+    return rows.map((row) => toDto(row, object));
   }
 
   async recreate(importId: string): Promise<ActDto[]> {
@@ -156,7 +222,7 @@ export class ActsService {
         ...(patch.subsection !== undefined ? { subsection: patch.subsection } : {}),
       },
     });
-    return toDto(row);
+    return this.dtoFor(row);
   }
 
   /** Ручной акт в реестре: без работы из сметы, заполняется в боковой панели. */
@@ -168,9 +234,14 @@ export class ActsService {
       select: { order: true },
     });
     const number = input.number ?? (await this.nextNumber(importId));
+    const imp = await this.prisma.import.findUnique({
+      where: { id: importId },
+      select: { objectId: true },
+    });
     const row = await this.prisma.act.create({
       data: {
         importId,
+        objectId: imp?.objectId ?? null,
         workPositionId: `manual-${randomUUID()}`,
         number,
         works: input.works || 'Новый акт',
@@ -186,7 +257,7 @@ export class ActsService {
         endDate: input.endDate ? dbDate(input.endDate) : null,
       },
     });
-    return toDto(row);
+    return this.dtoFor(row);
   }
 
   /**
@@ -310,18 +381,21 @@ export class ActsService {
   async assignDates(importId: string, body: ActsDates): Promise<ActsDatesResult> {
     const imp = await this.prisma.import.findUnique({
       where: { id: importId },
-      select: { meta: true },
+      select: { meta: true, object: { select: { contractDate: true } } },
     });
     if (!imp) throw new NotFoundException('Импорт не найден');
     await this.sync(importId);
     const meta = imp.meta as ImportMetaDto;
-    // TODO(заказчик): дата начала работ из карточки объекта (этап 4)
     const periodFrom = parseDateRu(meta.periodFrom);
     const periodTo = parseDateRu(meta.periodTo);
     if (!periodFrom || !periodTo) {
       throw new BadRequestException('В импорте нет периода КС-2 — расставить даты не от чего');
     }
-    const from = body.startDate && body.startDate > periodFrom ? body.startDate : periodFrom;
+    // Старт: ручная дата → дата договора из объекта → начало периода КС-2. Договор обычно
+    // подписан раньше периода, поэтому старт не раньше начала периода: даты — внутри КС-2
+    const contractStart = isoDate(imp.object?.contractDate ?? null);
+    const wanted = body.startDate ?? contractStart ?? periodFrom;
+    const from = maxDate([wanted, periodFrom]) ?? periodFrom;
     if (from > periodTo) throw new BadRequestException('Начало периода позже его окончания');
 
     const acts = await this.prisma.act.findMany({
@@ -342,6 +416,7 @@ export class ActsService {
     return {
       assigned: result.assigned,
       unassigned: result.unassigned,
+      start: from,
       periodFrom,
       periodTo,
       dates: result.used,
@@ -444,7 +519,12 @@ export class ActsService {
     const rows = await this.prisma.act.findMany({
       orderBy: [{ importId: 'asc' }, { order: 'asc' }],
     });
-    return rows.map(toDto);
+    const objects = await this.prisma.import.findMany({
+      where: { id: { in: [...new Set(rows.map((r) => r.importId))] } },
+      select: { id: true, object: { include: objectInclude } },
+    });
+    const byImport = new Map(objects.map((i) => [i.id, i.object]));
+    return rows.map((row) => toDto(row, byImport.get(row.importId) ?? null));
   }
 
   async remove(actId: string): Promise<void> {
@@ -453,6 +533,25 @@ export class ActsService {
     await this.prisma.act.delete({ where: { id: actId } });
     // После удаления номера незафиксированных актов идут подряд
     await this.renumber(act.importId);
+  }
+
+  private objectOfImport(importId: string): Promise<ActObject> {
+    return this.prisma.import
+      .findUnique({
+        where: { id: importId },
+        select: { object: { include: objectInclude } },
+      })
+      .then((row) => row?.object ?? null);
+  }
+
+  private async dtoFor(row: Act): Promise<ActDto> {
+    const object = row.objectId
+      ? await this.prisma.constructionObject.findUnique({
+          where: { id: row.objectId },
+          include: objectInclude,
+        })
+      : await this.objectOfImport(row.importId);
+    return toDto(row, object);
   }
 
   private async ensureImport(importId: string) {
@@ -479,7 +578,7 @@ export class ActsService {
   private async sync(importId: string) {
     const imp = await this.prisma.import.findUnique({
       where: { id: importId },
-      select: { actsBuiltAt: true },
+      select: { actsBuiltAt: true, objectId: true },
     });
     if (!imp || imp.actsBuiltAt) return;
     const [positions, ruleSet] = await Promise.all([
@@ -491,7 +590,7 @@ export class ActsService {
     // (importId, workPositionId) не даст задвоить акты
     await this.prisma.$transaction([
       this.prisma.act.createMany({
-        data: acts.map((act, index) => this.rowData(importId, act, index)),
+        data: acts.map((act, index) => this.rowData(importId, act, index, imp.objectId)),
         skipDuplicates: true,
       }),
       this.prisma.import.update({ where: { id: importId }, data: { actsBuiltAt: new Date() } }),
@@ -514,9 +613,10 @@ export class ActsService {
     return String(n);
   }
 
-  private rowData(importId: string, act: WorkAct, order: number) {
+  private rowData(importId: string, act: WorkAct, order: number, objectId: string | null) {
     return {
       importId,
+      objectId,
       workPositionId: act.workPositionId,
       number: act.number,
       section: act.section,

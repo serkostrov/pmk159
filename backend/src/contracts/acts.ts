@@ -48,6 +48,11 @@ export type ActDto = {
   /** Даты акта в ISO `YYYY-MM-DD`; null — не расставлены */
   startDate: string | null;
   endDate: string | null;
+  /** Объект из справочника: шапка и представители берутся оттуда, а не копируются */
+  objectId: string | null;
+  objectName: string | null;
+  /** Приказы/доверенности, не действующие на дату акта; акт подсвечивается в реестре */
+  representativeWarnings: string[];
   order: number;
   createdAt: string;
   updatedAt: string;
@@ -125,6 +130,8 @@ export type ActsDates = z.infer<typeof actsDatesSchema>;
 export type ActsDatesResult = {
   assigned: number;
   unassigned: number;
+  /** Фактический старт: дата договора, ручная дата или начало периода */
+  start: string;
   periodFrom: string | null;
   periodTo: string | null;
   dates: string[];

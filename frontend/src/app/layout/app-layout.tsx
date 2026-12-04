@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   type IconComponent,
   LogOut,
+  Users,
 } from '@/shared/ui/icons';
 import { Logo } from '@/shared/ui/logo';
 
@@ -20,6 +21,8 @@ const NAV: NavItem[] = [
   { to: '/rules', label: 'Правила актов', icon: BookOpen },
   { to: '/profiles', label: 'Профили разметки', icon: BookOpen },
   { to: '/objects', label: 'Объекты', icon: Building2 },
+  { to: '/organizations', label: 'Организации', icon: Building2 },
+  { to: '/representatives', label: 'Представители', icon: Users },
 ];
 
 /**

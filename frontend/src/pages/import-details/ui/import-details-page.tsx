@@ -2,7 +2,8 @@ import type { ImportedPositionDto } from '@contracts';
 import { parseDateRu } from '@core';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { ImportKindBadge, useDeleteImport, useImport } from '@/entities/import';
+import { ImportKindBadge, useDeleteImport, useImport, useSetImportObject } from '@/entities/import';
+import { useObjects } from '@/entities/object';
 import { apiUrl, download, errorMessage } from '@/shared/api/http';
 import { formatDate, formatDateTime, formatMoney, formatNumber, plural } from '@/shared/lib/format';
 import {
@@ -30,6 +31,7 @@ import {
 } from '@/shared/ui/icons';
 import { MessageScreen } from '@/shared/ui/message-screen';
 import { PageLoader } from '@/shared/ui/page-loader';
+import { SimpleSelect } from '@/shared/ui/simple-select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { ActsList } from './acts-list';
 
@@ -44,6 +46,8 @@ export function ImportDetailsPage() {
   const navigate = useNavigate();
   const detail = useImport(id);
   const remove = useDeleteImport();
+  const objects = useObjects();
+  const setObject = useSetImportObject();
 
   if (!id) return <MessageScreen title="Импорт не найден" text="Откройте список импортов." />;
   if (detail.isPending) return <PageLoader />;
@@ -130,6 +134,54 @@ export function ImportDetailsPage() {
           </AlertDialogContent>
         </AlertDialog>
       </div>
+
+      <Card>
+        <CardContent className="flex flex-wrap items-center gap-3 py-3">
+          <div className="text-sm font-medium">Объект</div>
+          <div className="w-full max-w-sm">
+            <SimpleSelect
+              value={data.objectId}
+              onChange={(objectId) =>
+                setObject.mutate(
+                  { id: data.id, objectId },
+                  {
+                    onSuccess: () =>
+                      toast.success(objectId ? 'Импорт привязан к объекту' : 'Привязка снята'),
+                    onError: (error) => toast.error(errorMessage(error)),
+                  },
+                )
+              }
+              options={(objects.data ?? []).map((object) => ({
+                value: object.id,
+                label: object.name,
+              }))}
+              noneLabel="Не привязан"
+              placeholder="Выберите объект"
+              aria-label="Объект строительства"
+            />
+          </div>
+          {data.objectName ? (
+            <div className="text-xs text-muted-foreground">
+              Шапка и дата договора берутся из карточки объекта
+              {(() => {
+                const object = objects.data?.find((item) => item.id === data.objectId);
+                return object?.contractDate
+                  ? ` · договор от ${formatDate(object.contractDate)}`
+                  : '';
+              })()}
+            </div>
+          ) : (
+            <div className="text-xs text-muted-foreground">
+              Привяжите импорт к объекту: без него шапка акта и дата договора пустые.
+            </div>
+          )}
+          <Button variant="outline" size="sm" className="ml-auto" asChild>
+            <Link to={data.objectId ? `/objects/${data.objectId}` : '/objects'}>
+              {data.objectId ? 'Карточка объекта' : 'К объектам'}
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Позиций" value={String(data.positionsCount)} />

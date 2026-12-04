@@ -1,0 +1,283 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../../common/prisma/prisma.service.js';
+import {
+  type ObjectDetails,
+  type ObjectInput,
+  type ObjectListItem,
+  type ObjectRepresentativesUpdate,
+  REPRESENTATIVE_ROLE_LABELS,
+  REPRESENTATIVE_ROLES,
+  type RepresentativeRole,
+} from '../../contracts/index.js';
+import { activeDocument } from '../../core/index.js';
+import type {
+  ConstructionObject,
+  Import,
+  ObjectRepresentative,
+  Organization,
+  Representative,
+  RepresentativeDocument,
+} from '../../generated/prisma/client.js';
+import { dbDate, isoDate, toRepresentativeDto } from './directory.mappers.js';
+
+type OrgRef = Pick<Organization, 'id' | 'name' | 'inn'>;
+
+type AssignmentRow = ObjectRepresentative & {
+  representative: Representative & {
+    organization: OrgRef | null;
+    documents: RepresentativeDocument[];
+  };
+};
+
+type ObjectRow = ConstructionObject & {
+  customer: OrgRef | null;
+  generalContractor: OrgRef | null;
+  contractor: OrgRef | null;
+  designer: OrgRef | null;
+  representatives: AssignmentRow[];
+  imports: (Import & { _count: { acts: number } })[];
+  _count: { imports: number; acts: number };
+};
+
+const orgSelect = { select: { id: true, name: true, inn: true } } as const;
+
+const includeDetails = {
+  customer: orgSelect,
+  generalContractor: orgSelect,
+  contractor: orgSelect,
+  designer: orgSelect,
+  representatives: {
+    orderBy: { sort: 'asc' },
+    include: {
+      representative: {
+        include: {
+          organization: orgSelect,
+          documents: { orderBy: { validFrom: 'desc' } },
+        },
+      },
+    },
+  },
+  imports: {
+    orderBy: { createdAt: 'desc' },
+    include: { _count: { select: { acts: true } } },
+  },
+  _count: { select: { imports: true, acts: true } },
+} as const;
+
+const toListItem = (row: ObjectRow): ObjectListItem => ({
+  id: row.id,
+  name: row.name,
+  address: row.address,
+  institutionType: row.institutionType as ObjectListItem['institutionType'],
+  contractNumber: row.contractNumber,
+  contractDate: isoDate(row.contractDate),
+  importsCount: row._count.imports,
+  actsCount: row._count.acts,
+  updatedAt: row.updatedAt.toISOString(),
+});
+
+const requiredRoles: RepresentativeRole[] = [
+  'customer_control',
+  'builder',
+  'builder_control',
+  'contractor',
+];
+
+const warningsOf = (row: ObjectRow): string[] => {
+  const warnings: string[] = [];
+  if (!row.contractNumber || !row.contractDate) {
+    warnings.push('Не заполнен договор: номер и дата нужны для п.2 акта');
+  }
+  const roles = new Set(row.representatives.map((a) => a.role));
+  for (const role of requiredRoles) {
+    if (!roles.has(role)) {
+      warnings.push(`Не назначен представитель: ${REPRESENTATIVE_ROLE_LABELS[role].toLowerCase()}`);
+    }
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  for (const assignment of row.representatives) {
+    const person = assignment.representative;
+    const active = activeDocument(
+      person.documents.map((d) => ({
+        ...d,
+        issuedAt: isoDate(d.issuedAt),
+        validFrom: isoDate(d.validFrom),
+        validTo: isoDate(d.validTo),
+      })),
+      today,
+    );
+    if (!active) {
+      warnings.push(
+        `У представителя «${person.fullName}» нет действующего приказа или доверенности`,
+      );
+    }
+  }
+  return [...new Set(warnings)];
+};
+
+const toDetails = (row: ObjectRow): ObjectDetails => ({
+  ...toListItem(row),
+  contractType: row.contractType,
+  copies: row.copies,
+  additionalInfo: row.additionalInfo,
+  customer: row.customer,
+  generalContractor: row.generalContractor,
+  contractor: row.contractor,
+  designer: row.designer,
+  representatives: row.representatives.map((assignment) => ({
+    role: assignment.role as RepresentativeRole,
+    sort: assignment.sort,
+    representative: toRepresentativeDto(assignment.representative),
+  })),
+  imports: row.imports.map((item) => ({
+    id: item.id,
+    fileName: item.fileName,
+    kind: item.kind,
+    createdAt: item.createdAt.toISOString(),
+    actsCount: item._count.acts,
+  })),
+  warnings: warningsOf(row),
+});
+
+@Injectable()
+export class ObjectsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async list(): Promise<ObjectListItem[]> {
+    const rows = await this.prisma.constructionObject.findMany({
+      orderBy: { updatedAt: 'desc' },
+      include: { _count: { select: { imports: true, acts: true } } },
+    });
+    return rows.map((row) =>
+      toListItem({
+        ...row,
+        customer: null,
+        generalContractor: null,
+        contractor: null,
+        designer: null,
+        representatives: [],
+        imports: [],
+      }),
+    );
+  }
+
+  async get(id: string): Promise<ObjectDetails> {
+    const row = await this.prisma.constructionObject.findUnique({
+      where: { id },
+      include: includeDetails,
+    });
+    if (!row) throw new NotFoundException('Объект не найден');
+    return toDetails(row);
+  }
+
+  async create(input: ObjectInput): Promise<ObjectDetails> {
+    await this.ensureOrganizations(input);
+    const row = await this.prisma.constructionObject.create({
+      data: {
+        name: input.name,
+        address: input.address ?? null,
+        institutionType: input.institutionType ?? null,
+        contractType: input.contractType,
+        contractNumber: input.contractNumber ?? null,
+        contractDate: dbDate(input.contractDate),
+        copies: input.copies,
+        additionalInfo: input.additionalInfo,
+        customerId: input.customerId ?? null,
+        generalContractorId: input.generalContractorId ?? null,
+        contractorId: input.contractorId ?? null,
+        designerId: input.designerId ?? null,
+      },
+      include: includeDetails,
+    });
+    return toDetails(row);
+  }
+
+  async update(id: string, input: ObjectInput): Promise<ObjectDetails> {
+    await this.ensureExists(id);
+    await this.ensureOrganizations(input);
+    const row = await this.prisma.constructionObject.update({
+      where: { id },
+      data: {
+        name: input.name,
+        address: input.address ?? null,
+        institutionType: input.institutionType ?? null,
+        contractType: input.contractType,
+        contractNumber: input.contractNumber ?? null,
+        contractDate: dbDate(input.contractDate),
+        copies: input.copies,
+        additionalInfo: input.additionalInfo,
+        customerId: input.customerId ?? null,
+        generalContractorId: input.generalContractorId ?? null,
+        contractorId: input.contractorId ?? null,
+        designerId: input.designerId ?? null,
+      },
+      include: includeDetails,
+    });
+    return toDetails(row);
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.ensureExists(id);
+    await this.prisma.constructionObject.delete({ where: { id } });
+  }
+
+  async setRepresentatives(id: string, body: ObjectRepresentativesUpdate): Promise<ObjectDetails> {
+    await this.ensureExists(id);
+    const ids = [...new Set(body.assignments.map((a) => a.representativeId))];
+    if (ids.length) {
+      const found = await this.prisma.representative.findMany({
+        where: { id: { in: ids } },
+        select: { id: true },
+      });
+      if (found.length !== ids.length) {
+        throw new BadRequestException('Представитель не найден');
+      }
+    }
+    await this.prisma.$transaction([
+      this.prisma.objectRepresentative.deleteMany({ where: { objectId: id } }),
+      ...(body.assignments.length
+        ? [
+            this.prisma.objectRepresentative.createMany({
+              data: body.assignments.map((assignment, index) => ({
+                objectId: id,
+                role: assignment.role,
+                representativeId: assignment.representativeId,
+                sort: assignment.sort ?? index,
+              })),
+            }),
+          ]
+        : []),
+    ]);
+    return this.get(id);
+  }
+
+  /** Для подсказки в карточке: какие роли ещё свободны. */
+  missingRoles(roles: string[]): RepresentativeRole[] {
+    return REPRESENTATIVE_ROLES.filter((role) => !roles.includes(role));
+  }
+
+  private async ensureOrganizations(input: ObjectInput) {
+    const ids = [
+      input.customerId,
+      input.generalContractorId,
+      input.contractorId,
+      input.designerId,
+    ].filter((id): id is string => Boolean(id));
+    if (!ids.length) return;
+    const found = await this.prisma.organization.findMany({
+      where: { id: { in: [...new Set(ids)] } },
+      select: { id: true },
+    });
+    if (found.length !== new Set(ids).size) {
+      throw new BadRequestException('Организация из карточки объекта не найдена');
+    }
+  }
+
+  private async ensureExists(id: string) {
+    const row = await this.prisma.constructionObject.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!row) throw new NotFoundException('Объект не найден');
+  }
+}
