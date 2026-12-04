@@ -79,8 +79,8 @@ export function apiUrl(
  * Скачать файл с API. Через fetch, а не ссылкой: так ошибку (403, 404) можно показать
  * пользователю, а не открывать страницу с JSON.
  */
-export async function download(url: string) {
-  const res = await fetch(url, { credentials: 'include' });
+export async function download(url: string, init: RequestInit = {}) {
+  const res = await fetch(url, { credentials: 'include', ...init });
   if (!res.ok) {
     const body = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
     throw new ApiError(res.status, body);

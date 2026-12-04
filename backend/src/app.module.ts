@@ -8,6 +8,7 @@ import { PrismaExceptionFilter } from './common/prisma/prisma-exception.filter.j
 import { ActsModule } from './modules/acts/acts.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { DirectoryModule } from './modules/directory/directory.module.js';
+import { ExportModule } from './modules/export/export.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { ImportsModule } from './modules/imports/imports.module.js';
 
@@ -21,6 +22,7 @@ import { ImportsModule } from './modules/imports/imports.module.js';
     ImportsModule,
     ActsModule,
     DirectoryModule,
+    ExportModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: PrismaExceptionFilter }],
 })

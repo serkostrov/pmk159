@@ -2,7 +2,9 @@ import type { ActDto, ActMaterialDto, ActUpdate } from '@contracts';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { ActStatusBadge, useDeleteAct, useUpdateAct } from '@/entities/act';
+import { ActPreviewDialog } from '@/features/act-export';
 import { errorMessage } from '@/shared/api/http';
+import { formatDateTime } from '@/shared/lib/format';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,16 +16,18 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/shared/ui/alert-dialog';
+import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { Trash2, TriangleAlertIcon, X } from '@/shared/ui/icons';
+import { FileText, Trash2, TriangleAlertIcon, X } from '@/shared/ui/icons';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { SimpleSelect } from '@/shared/ui/simple-select';
 import { Textarea } from '@/shared/ui/textarea';
 
 type Props = {
+  importId: string;
   act: ActDto | null;
   onClose: () => void;
   onDeleted?: () => void;
@@ -33,10 +37,11 @@ type Props = {
  * Боковая панель акта (frontend/AGENTS.md: подробная карточка — панель на странице,
  * не окно). Каждое поле правится и сохраняется до нового импорта или «Пересобрать».
  */
-export function ActEditor({ act, onClose, onDeleted }: Props) {
+export function ActEditor({ importId, act, onClose, onDeleted }: Props) {
   const update = useUpdateAct();
   const remove = useDeleteAct();
   const [form, setForm] = useState<ActUpdate>({});
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   // Форма заново заполняется при смене акта и при его изменении на сервере (объединение,
   // перенумерация, даты): иначе «Сохранить» затёр бы новые данные старыми из формы.
@@ -103,16 +108,32 @@ export function ActEditor({ act, onClose, onDeleted }: Props) {
           <CardTitle className="text-base">Акт №{act.number}</CardTitle>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <ActStatusBadge status={act.status} />
+            {act.exportedAt && <Badge variant="secondary">Выгружен</Badge>}
             <span>
               {[act.section, act.subsection].filter(Boolean).join(' · ') || 'без раздела'}
             </span>
           </div>
         </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setPreviewOpen(true)}
+          title="Предпросмотр Word"
+        >
+          <FileText />
+          Предпросмотр
+        </Button>
         <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Закрыть панель">
           <X />
         </Button>
       </CardHeader>
       <CardContent className="min-h-0 flex-1 space-y-3 overflow-y-auto pt-3">
+        {act.exportedAt && (
+          <div className="rounded-lg border border-sky-500/40 bg-sky-50/50 p-2.5 text-xs dark:bg-sky-950/10">
+            Акт выгружен {formatDateTime(act.exportedAt)}. Правки, удаление и объединение
+            заблокированы.
+          </div>
+        )}
         {act.representativeWarnings.length > 0 && (
           <div className="rounded-lg border border-amber-500/40 bg-amber-50/50 p-2.5 text-xs dark:bg-amber-950/10">
             <div className="mb-1 flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-400">
@@ -261,7 +282,11 @@ export function ActEditor({ act, onClose, onDeleted }: Props) {
       <div className="flex items-center gap-2 border-t p-3">
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="destructive" size="sm" disabled={remove.isPending}>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={remove.isPending || Boolean(act.exportedAt)}
+            >
               <Trash2 />
               Удалить
             </Button>
@@ -281,10 +306,20 @@ export function ActEditor({ act, onClose, onDeleted }: Props) {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        <Button className="ml-auto" onClick={save} disabled={update.isPending}>
-          {update.isPending ? 'Сохраняем…' : 'Сохранить'}
+        <Button
+          className="ml-auto"
+          onClick={save}
+          disabled={update.isPending || Boolean(act.exportedAt)}
+        >
+          {act.exportedAt ? 'Выгружен' : update.isPending ? 'Сохраняем…' : 'Сохранить'}
         </Button>
       </div>
+      <ActPreviewDialog
+        importId={importId}
+        act={act}
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+      />
     </Card>
   );
 }

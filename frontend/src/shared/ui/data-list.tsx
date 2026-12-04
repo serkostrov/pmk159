@@ -141,14 +141,23 @@ export function DataList<T>({
             </Card>
           );
           return onRowClick ? (
-            <button
+            // Не <button>: в карточке бывают свои кнопки и флажки, а кнопка в кнопке — ошибка HTML
+            <div
               key={rowKey(row)}
-              type="button"
-              className="h-full text-left active:opacity-80"
+              role="button"
+              tabIndex={0}
+              className="h-full cursor-pointer text-left active:opacity-80"
               onClick={() => onRowClick(row)}
+              onKeyDown={(event) => {
+                if (event.target !== event.currentTarget) return;
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  onRowClick(row);
+                }
+              }}
             >
               {content}
-            </button>
+            </div>
           ) : (
             <div key={rowKey(row)}>{content}</div>
           );

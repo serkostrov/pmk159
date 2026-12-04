@@ -14,6 +14,7 @@ import {
   useRenumberActs,
 } from '@/entities/act';
 import { ActEditor } from '@/features/act-editor';
+import { ExportDialog, TemplateDialog } from '@/features/act-export';
 import { errorMessage } from '@/shared/api/http';
 import { formatDate } from '@/shared/lib/format';
 import { cn } from '@/shared/lib/utils';
@@ -43,7 +44,10 @@ import {
 } from '@/shared/ui/dialog';
 import {
   CalendarDays,
+  CheckCircle2,
   Copy,
+  Download,
+  FileText,
   ListNumbers,
   Lock,
   Pencil,
@@ -84,6 +88,8 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
   const [status, setStatus] = useState<string | null>(null);
   const [moving, setMoving] = useState<{ positionId: string } | null>(null);
   const [datesOpen, setDatesOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
   const [dateForm, setDateForm] = useState<{
     startDate: string;
     mode: DateMode;
@@ -269,6 +275,19 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
           <CalendarDays />
           Даты
         </Button>
+        <Button
+          variant="outline"
+          onClick={() => setExportOpen(true)}
+          disabled={!rows.length}
+          title="Выгрузить выбранные или все акты в Word"
+        >
+          <Download />
+          Выгрузить
+        </Button>
+        <Button variant="outline" onClick={() => setTemplateOpen(true)}>
+          <FileText />
+          Шаблон
+        </Button>
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="outline" disabled={recreate.isPending}>
@@ -368,6 +387,12 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
                       <Lock
                         className="size-3.5 text-muted-foreground"
                         aria-label="Номер зафиксирован"
+                      />
+                    )}
+                    {act.exportedAt && (
+                      <CheckCircle2
+                        className="size-4 text-sky-600"
+                        aria-label="Акт выгружен в Word"
                       />
                     )}
                     {act.representativeWarnings.length > 0 && (
@@ -478,12 +503,23 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
 
         {selected && (
           <ActEditor
+            importId={importId}
             act={selected}
             onClose={() => setSelectedId(null)}
             onDeleted={() => setSelectedId(null)}
           />
         )}
       </div>
+
+      <ExportDialog
+        importId={importId}
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        selectedIds={[...checked]}
+        allIds={rows.map((act) => act.id)}
+      />
+
+      <TemplateDialog open={templateOpen} onOpenChange={setTemplateOpen} />
 
       {moving && (
         <AlertDialog open onOpenChange={(open) => !open && setMoving(null)}>

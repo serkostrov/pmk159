@@ -146,6 +146,7 @@ const toDto = (row: Act, object: ActObject = null): ActDto => ({
   objectName: object?.name ?? null,
   representativeWarnings: warningsFor(object, [isoDate(row.startDate), isoDate(row.endDate)]),
   order: row.order,
+  exportedAt: row.exportedAt?.toISOString() ?? null,
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
 });
@@ -176,6 +177,13 @@ export class ActsService {
 
   async recreate(importId: string): Promise<ActDto[]> {
     await this.ensureImport(importId);
+    const exported = await this.prisma.act.findFirst({
+      where: { importId, exportedAt: { not: null } },
+      select: { number: true },
+    });
+    if (exported) {
+      throw new ConflictException(`Акт №${exported.number} уже выгружен — пересобрать акты нельзя`);
+    }
     await this.reset(importId);
     await this.sync(importId);
     return this.list(importId);
@@ -184,6 +192,9 @@ export class ActsService {
   async update(actId: string, patch: ActUpdate): Promise<ActDto> {
     const act = await this.prisma.act.findUnique({ where: { id: actId } });
     if (!act) throw new NotFoundException('Акт не найден');
+    if (act.exportedAt) {
+      throw new ConflictException('Акт уже выгружен в Word — правки запрещены');
+    }
     if (patch.number !== undefined && patch.number !== act.number) {
       const busy = await this.prisma.act.findFirst({
         where: { importId: act.importId, number: patch.number, NOT: { id: actId } },
@@ -275,6 +286,9 @@ export class ActsService {
     if (acts.length !== ids.length || acts.length < 2) {
       throw new BadRequestException('Для объединения нужны два акта из этого импорта');
     }
+    if (acts.some((act) => act.exportedAt)) {
+      throw new ConflictException('Среди актов есть выгруженные — объединять их нельзя');
+    }
     const target = acts[0];
     const removed = acts.slice(1).map((a) => a.id);
     const mergedWorks = [...new Set(acts.map((a) => a.works).filter(Boolean))].join(', ');
@@ -355,11 +369,11 @@ export class ActsService {
       where: { importId },
       orderBy: [{ order: 'asc' }, { number: 'asc' }],
     });
-    const locked = new Set(acts.filter((a) => a.numberLocked).map((a) => a.number));
+    const locked = new Set(acts.filter((a) => a.numberLocked || a.exportedAt).map((a) => a.number));
     let next = start;
     const updates: { id: string; number: string }[] = [];
     for (const act of acts) {
-      if (act.numberLocked) continue;
+      if (act.numberLocked || act.exportedAt) continue;
       while (locked.has(String(next))) next++;
       if (act.number !== String(next)) updates.push({ id: act.id, number: String(next) });
       next++;
@@ -398,10 +412,12 @@ export class ActsService {
     const from = maxDate([wanted, periodFrom]) ?? periodFrom;
     if (from > periodTo) throw new BadRequestException('Начало периода позже его окончания');
 
+    // Выгруженные акты ушли заказчику: их даты не трогаем, расставляем остальным
     const acts = await this.prisma.act.findMany({
-      where: { importId },
+      where: { importId, exportedAt: null },
       orderBy: [{ order: 'asc' }, { number: 'asc' }],
     });
+    if (!acts.length) throw new ConflictException('Все акты уже выгружены — даты не меняются');
     const result = assignDates(acts.length, from, periodTo, body.mode, body.perDay);
     // Акты, которым не хватило рабочих дней, остаются без даты — старые даты не оставляем,
     // иначе в реестре смешаются даты двух расстановок
@@ -438,6 +454,16 @@ export class ActsService {
     if (actId !== null && !acts.some((a) => a.id === actId)) {
       throw new BadRequestException('Акт для перепривязки не из этого импорта');
     }
+    // Запрет — только если материал уходит из выгруженного акта или в него
+    const touched = acts.filter(
+      (act) =>
+        act.id === actId ||
+        (act.materials as ActMaterialDto[]).some((m) => m.positionId === positionId),
+    );
+    const locked = touched.find((act) => act.exportedAt);
+    if (locked) {
+      throw new ConflictException(`Акт №${locked.number} уже выгружен — его материалы не меняются`);
+    }
     const position = await this.prisma.importPosition.findFirst({
       where: { id: positionId, importId },
     });
@@ -452,20 +478,22 @@ export class ActsService {
     };
 
     await this.prisma.$transaction(
-      acts.map((act) => {
-        const materials = act.materials as ActMaterialDto[];
-        const manual: ManualLinks = {
-          ...(act.manualMaterials as ManualLinks),
-          [positionId]: actId,
-        };
-        const has = materials.some((m) => m.positionId === positionId);
-        const keep = actId !== null && act.id === actId;
-        const next = has ? materials.filter((m) => m.positionId !== positionId) : materials;
-        return this.prisma.act.update({
-          where: { id: act.id },
-          data: { materials: keep ? [...next, material] : next, manualMaterials: manual },
-        });
-      }),
+      acts
+        .filter((act) => !act.exportedAt)
+        .map((act) => {
+          const materials = act.materials as ActMaterialDto[];
+          const manual: ManualLinks = {
+            ...(act.manualMaterials as ManualLinks),
+            [positionId]: actId,
+          };
+          const has = materials.some((m) => m.positionId === positionId);
+          const keep = actId !== null && act.id === actId;
+          const next = has ? materials.filter((m) => m.positionId !== positionId) : materials;
+          return this.prisma.act.update({
+            where: { id: act.id },
+            data: { materials: keep ? [...next, material] : next, manualMaterials: manual },
+          });
+        }),
     );
     return this.list(importId);
   }
@@ -530,6 +558,7 @@ export class ActsService {
   async remove(actId: string): Promise<void> {
     const act = await this.prisma.act.findUnique({ where: { id: actId } });
     if (!act) throw new NotFoundException('Акт не найден');
+    if (act.exportedAt) throw new ConflictException('Выгруженный акт удалять нельзя');
     await this.prisma.act.delete({ where: { id: actId } });
     // После удаления номера незафиксированных актов идут подряд
     await this.renumber(act.importId);

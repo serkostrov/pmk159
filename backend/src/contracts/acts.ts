@@ -54,6 +54,8 @@ export type ActDto = {
   /** Приказы/доверенности, не действующие на дату акта; акт подсвечивается в реестре */
   representativeWarnings: string[];
   order: number;
+  /** Когда акт выгружен в Word; null — ещё не выгружался */
+  exportedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
