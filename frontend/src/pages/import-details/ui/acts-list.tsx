@@ -15,6 +15,7 @@ import {
 } from '@/entities/act';
 import { ActEditor } from '@/features/act-editor';
 import { ExportDialog, TemplateDialog } from '@/features/act-export';
+import { QualityApplyDialog } from '@/features/quality-apply';
 import { errorMessage } from '@/shared/api/http';
 import { formatDate } from '@/shared/lib/format';
 import { cn } from '@/shared/lib/utils';
@@ -90,6 +91,7 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
   const [datesOpen, setDatesOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [qualityOpen, setQualityOpen] = useState(false);
   const [dateForm, setDateForm] = useState<{
     startDate: string;
     mode: DateMode;
@@ -287,6 +289,10 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
         <Button variant="outline" onClick={() => setTemplateOpen(true)}>
           <FileText />
           Шаблон
+        </Button>
+        <Button variant="outline" onClick={() => setQualityOpen(true)}>
+          <FileText />
+          Качества
         </Button>
         <AlertDialog>
           <AlertDialogTrigger asChild>
@@ -520,6 +526,7 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
       />
 
       <TemplateDialog open={templateOpen} onOpenChange={setTemplateOpen} />
+      <QualityApplyDialog importId={importId} open={qualityOpen} onOpenChange={setQualityOpen} />
 
       {moving && (
         <AlertDialog open onOpenChange={(open) => !open && setMoving(null)}>

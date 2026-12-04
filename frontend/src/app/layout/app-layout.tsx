@@ -8,6 +8,7 @@ import {
   BookOpen,
   Building2,
   FileSpreadsheet,
+  FileText,
   type IconComponent,
   LogOut,
   Users,
@@ -23,6 +24,7 @@ const NAV: NavItem[] = [
   { to: '/objects', label: 'Объекты', icon: Building2 },
   { to: '/organizations', label: 'Организации', icon: Building2 },
   { to: '/representatives', label: 'Представители', icon: Users },
+  { to: '/quality', label: 'Документы качества', icon: FileText },
 ];
 
 /**

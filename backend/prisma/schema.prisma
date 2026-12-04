@@ -353,3 +353,28 @@ model DocumentTemplate {
 
   @@index([isDefault])
 }
+
+/// Документ качества материала: сертификат, паспорт, декларация. PDF — на диске.
+model QualityDocument {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  /// Ключевые слова для подбора материала; все должны встретиться
+  keywords     String[] @default([])
+  /// Как писать материал в п.3 акта; пусто — исходное наименование материала
+  actText      String?
+  kind         String   @default("other")
+  number       String?
+  documentDate DateTime? @db.Date
+  validUntil   DateTime? @db.Date
+  note         String?
+
+  pdfFileKey  String?
+  pdfFileName String?
+  pdfMime     String?
+  pdfSize     Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+}

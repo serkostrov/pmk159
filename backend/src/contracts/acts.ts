@@ -19,6 +19,10 @@ export type ActMaterialDto = {
   code: string;
   unit: string;
   qty: number | null;
+  /** Документ качества, применённый к материалу */
+  qualityDocumentId?: string;
+  /** Готовый текст материала для п.3 (с реквизитами документа) */
+  qualityText?: string;
 };
 
 export type ActSourceDto = {

@@ -6,8 +6,10 @@ import type { ActMaterial } from './acts.js';
 import { norm } from './text.js';
 
 /** п.3 акта: материалы через запятую; «не применялись», если их нет. */
-export function materialsText(materials: Pick<ActMaterial, 'name'>[]): string {
-  return materials.length ? materials.map((m) => m.name).join(', ') : 'не применялись';
+export function materialsText(materials: Pick<ActMaterial, 'name' | 'qualityText'>[]): string {
+  return materials.length
+    ? materials.map((m) => m.qualityText?.trim() || m.name).join(', ')
+    : 'не применялись';
 }
 
 /** п.1 + номер позиции сметы для навигации по акту: «№ 21. демонтаж…». */

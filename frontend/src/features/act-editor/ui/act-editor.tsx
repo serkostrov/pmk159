@@ -72,10 +72,18 @@ export function ActEditor({ importId, act, onClose, onDeleted }: Props) {
 
   const materials = (form.materials as ActMaterialDto[] | undefined) ?? act.materials;
 
-  const setMaterial = (positionId: string, name: string) =>
+  // В поле — тот текст, что уйдёт в п.3: если применён документ качества, это qualityText,
+  // и правка идёт в него; иначе правка наименования терялась бы при выгрузке
+  const setMaterial = (positionId: string, text: string) =>
     setForm((f) => ({
       ...f,
-      materials: materials.map((m) => (m.positionId === positionId ? { ...m, name } : m)),
+      materials: materials.map((m) =>
+        m.positionId !== positionId
+          ? m
+          : m.qualityText !== undefined
+            ? { ...m, qualityText: text }
+            : { ...m, name: text },
+      ),
     }));
 
   const dropMaterial = (positionId: string) =>
@@ -227,7 +235,7 @@ export function ActEditor({ importId, act, onClose, onDeleted }: Props) {
               {materials.map((m) => (
                 <li key={m.positionId} className="flex items-start gap-1">
                   <Textarea
-                    value={m.name}
+                    value={m.qualityText ?? m.name}
                     onChange={(e) => setMaterial(m.positionId, e.target.value)}
                     className="min-h-0 text-xs"
                     aria-label="Материал"

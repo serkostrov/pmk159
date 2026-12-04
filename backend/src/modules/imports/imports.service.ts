@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { decodeUploadName } from '../../common/files/file-name.js';
 import { FilesService } from '../../common/files/files.service.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import {
@@ -117,12 +118,6 @@ const extensionOf = (name: string) => {
   return dot === -1 ? '' : name.slice(dot).toLowerCase();
 };
 
-/** multer отдаёт имя файла в latin1 — возвращаем UTF-8. */
-const decodeName = (name: string) => {
-  const decoded = Buffer.from(name, 'latin1').toString('utf8');
-  return decoded.includes('\uFFFD') ? name : decoded;
-};
-
 @Injectable()
 export class ImportsService {
   constructor(
@@ -135,7 +130,7 @@ export class ImportsService {
     rawPayload: string | undefined,
   ): Promise<ImportDetails> {
     if (!file) throw new BadRequestException('Нет файла');
-    const fileName = decodeName(file.originalname).slice(0, 300);
+    const fileName = decodeUploadName(file.originalname).slice(0, 300);
     if (!IMPORT_EXTENSIONS.includes(extensionOf(fileName) as (typeof IMPORT_EXTENSIONS)[number])) {
       throw new BadRequestException('Принимаем только файлы Excel (.xlsx, .xls)');
     }

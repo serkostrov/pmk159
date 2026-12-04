@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import PizZip from 'pizzip';
+import { decodeUploadName } from '../../common/files/file-name.js';
 import { FilesService } from '../../common/files/files.service.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import type { TemplateDto, TemplateUploadResult } from '../../contracts/index.js';
@@ -102,7 +103,11 @@ export class TemplatesService {
     });
     const row = await this.prisma.documentTemplate.create({
       data: {
-        name: name?.trim() || file.originalname.replace(/\.docx$/i, '').slice(0, 200),
+        name:
+          name?.trim() ||
+          decodeUploadName(file.originalname)
+            .replace(/\.docx$/i, '')
+            .slice(0, 200),
         fileKey,
         mapping,
         isDefault: !existingDefault,

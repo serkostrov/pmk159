@@ -28,6 +28,9 @@ export type ActMaterial = {
   code: string;
   unit: string;
   qty: number | null;
+  /** Документ качества материала (этап 6) */
+  qualityDocumentId?: string;
+  qualityText?: string;
 };
 
 /** Позиция, вошедшая в акт, — для сверки с файлом заказчика. */
