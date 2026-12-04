@@ -1,0 +1,21 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_FILTER } from '@nestjs/core';
+import { envSchema } from './common/config/env.js';
+import { FilesModule } from './common/files/files.service.js';
+import { PrismaModule } from './common/prisma/prisma.module.js';
+import { PrismaExceptionFilter } from './common/prisma/prisma-exception.filter.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { HealthModule } from './modules/health/health.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, validationSchema: envSchema }),
+    PrismaModule,
+    FilesModule,
+    AuthModule,
+    HealthModule,
+  ],
+  providers: [{ provide: APP_FILTER, useClass: PrismaExceptionFilter }],
+})
+export class AppModule {}

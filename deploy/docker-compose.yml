@@ -1,0 +1,92 @@
+# «ИД-Мастер» на отдельном сервере: Caddy (HTTPS) → backend → PostgreSQL; файлы — в томе files.
+# Наружу открыт только Caddy (80/443). База — во внутренней сети.
+# Запуск из папки deploy:  docker compose --env-file .env up -d --build
+# На общем сервере студии с Dokploy используется docker-compose.dokploy.yml.
+name: id-master-prod
+
+# Логи контейнеров: не больше 5 файлов по 10 МБ на сервис, иначе со временем займут весь диск
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  web:
+    logging: *logging
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@localhost}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  backend:
+    logging: *logging
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: backend
+    restart: unless-stopped
+    environment:
+      API_PORT: 3000
+      FRONTEND_ORIGIN: ${PUBLIC_URL}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SWAGGER: ${SWAGGER:-false}
+      APP_TIMEZONE: ${APP_TIMEZONE:-Europe/Moscow}
+      DATABASE_URL: postgresql://idmaster:${POSTGRES_PASSWORD}@postgres:5432/idmaster?schema=public
+      FILES_DIR: /data/files
+      # Нужны только для первого запуска seed (создание пользователя)
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@user.ru}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+      SEED_ADMIN_RESET: ${SEED_ADMIN_RESET:-false}
+    volumes:
+      - files:/data/files
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    logging: *logging
+    image: postgres:17.10-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: idmaster
+      POSTGRES_USER: idmaster
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U idmaster -d idmaster"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
+  files:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,46 @@
+// ИД-Мастер: исполнительная документация из сметы и КС-2.
+// Модель данных — docs/PLAN.md, раздел 4. Таблицы добавляются по этапам.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  // Явно: иначе в Docker генератор выбирает .ts-импорты, и собранный dist не запускается
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Инженер ПТО. Ролей нет (ТЗ): все вошедшие видят и правят всё.
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  /// Почта — логин
+  email        String    @unique
+  fullName     String
+  passwordHash String
+  isActive     Boolean   @default(true)
+  /// Неверные пароли подряд; после серии вход блокируется на время
+  failedLogins Int       @default(0)
+  lockedUntil  DateTime?
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions Session[]
+}
+
+model Session {
+  id         String   @id @default(uuid()) @db.Uuid
+  /// sha256 токена из cookie; сам токен не храним
+  tokenHash  String   @unique
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([userId])
+}

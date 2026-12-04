@@ -1,0 +1,18 @@
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+backend/src/generated/
+.vite/
+
+# Резервные копии и настройки сервера
+deploy/backups/
+
+# Файлы приложения при локальном запуске (FILES_DIR)
+backend/data/
