@@ -120,7 +120,8 @@ export function DocxPreview({ blob, loading, error, className, ref }: Props) {
         <div
           ref={host}
           style={{ zoom: scale }}
-          className={cn('w-max min-w-full transition-opacity', busy && 'opacity-60')}
+          // isolate: у docx-preview страницы с z-index — не даём им лечь поверх панели масштаба
+          className={cn('isolate w-max min-w-full transition-opacity', busy && 'opacity-60')}
         />
         {empty && (
           <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
@@ -135,7 +136,7 @@ export function DocxPreview({ blob, loading, error, className, ref }: Props) {
         )}
       </div>
 
-      <div className="pointer-events-none absolute right-3 bottom-3 left-3 flex items-end justify-between gap-2">
+      <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-10 flex items-end justify-between gap-2">
         <span
           className={cn(
             'inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-medium shadow-raised transition-opacity',
