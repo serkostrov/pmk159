@@ -16,7 +16,7 @@ import {
 import { ActEditor } from '@/features/act-editor';
 import { ExportDialog, TemplateDialog } from '@/features/act-export';
 import { QualityApplyDialog } from '@/features/quality-apply';
-import { errorMessage } from '@/shared/api/http';
+import { apiUrl, download, errorMessage } from '@/shared/api/http';
 import { formatDate } from '@/shared/lib/format';
 import { cn } from '@/shared/lib/utils';
 import {
@@ -48,6 +48,7 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  FileSpreadsheet,
   FileText,
   ListNumbers,
   Lock,
@@ -90,6 +91,7 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
   const [moving, setMoving] = useState<{ positionId: string } | null>(null);
   const [datesOpen, setDatesOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [mergeDownloading, setMergeDownloading] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [qualityOpen, setQualityOpen] = useState(false);
   const [dateForm, setDateForm] = useState<{
@@ -186,6 +188,17 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
         onError: (error) => toast.error(errorMessage(error)),
       },
     );
+  };
+
+  const saveMergeExcel = async () => {
+    setMergeDownloading(true);
+    try {
+      await download(apiUrl(`/imports/${importId}/merge/export`));
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setMergeDownloading(false);
+    }
   };
 
   const doRenumber = () => {
@@ -285,6 +298,15 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
         >
           <Download />
           Выгрузить
+        </Button>
+        <Button
+          variant="outline"
+          onClick={saveMergeExcel}
+          disabled={mergeDownloading || !rows.length}
+          title="Excel с листом «работы» для слияния Word"
+        >
+          <FileSpreadsheet />
+          Excel для слияния
         </Button>
         <Button variant="outline" onClick={() => setTemplateOpen(true)}>
           <FileText />

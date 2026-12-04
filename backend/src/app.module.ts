@@ -12,6 +12,7 @@ import { ExportModule } from './modules/export/export.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { ImportsModule } from './modules/imports/imports.module.js';
 import { JournalModule } from './modules/journal/journal.module.js';
+import { MergeModule } from './modules/merge/merge.module.js';
 import { QualityModule } from './modules/quality/quality.module.js';
 import { ReferenceModule } from './modules/reference/reference.module.js';
 
@@ -25,6 +26,7 @@ import { ReferenceModule } from './modules/reference/reference.module.js';
     ImportsModule,
     ActsModule,
     JournalModule,
+    MergeModule,
     DirectoryModule,
     ExportModule,
     QualityModule,
