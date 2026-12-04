@@ -1,0 +1,8 @@
+{
+  // Сборка в Docker (профиль dev): состояние инкрементальной сборки — в томе dist контейнера,
+  // а не рядом с исходниками, иначе tsc в контейнере и на хосте путают друг друга
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./dist/.tsbuildinfo"
+  }
+}

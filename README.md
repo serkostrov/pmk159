@@ -4,9 +4,25 @@
 
 План и этапы — [docs/PLAN.md](docs/PLAN.md). Правила разработки — [AGENTS.md](AGENTS.md).
 
-## Запуск локально
+## Разработка в Docker (hot reload)
 
-Нужны Node 22, pnpm 10 и Docker.
+Нужен только Docker — Node и pnpm на машине не нужны.
+
+```bash
+docker compose --profile dev up --build   # или pnpm docker:dev
+```
+
+Фронтенд — http://localhost:5175, вход admin@user.ru / password1234. При старте контейнеры сами ставят зависимости, накатывают миграции и создают пользователя. Правки в `frontend/` подхватывает Vite (HMR, без перезагрузки страницы), в `backend/` — `nest --watch`: API перезапускается за 2–3 с. Порт фронта меняется через `DEV_WEB_PORT`.
+
+- Исходники монтируются в контейнеры, а `node_modules` и `backend/dist` живут в томах Docker: пакеты собраны под Linux и не мешают запуску на хосте.
+- Новая зависимость в `package.json`: `docker compose --profile dev up deps` (или перезапуск всего стека).
+- Команды внутри контейнера: `docker compose exec backend-dev pnpm test`, `… pnpm test:e2e` (база `idmaster_test` в том же PostgreSQL), `… pnpm exec prisma migrate dev --name …` для новой миграции, `docker compose exec -w /app backend-dev pnpm lint`.
+- Тесты на файлах заказчика (`../`) в контейнере пропускаются: эти материалы в контейнер не монтируются.
+- Логи: `pnpm docker:dev:logs`, остановка: `pnpm docker:dev:down`. База и файлы сохраняются в томах между запусками.
+
+## Запуск на хосте
+
+Нужны Node 22, pnpm 10 и Docker (для PostgreSQL).
 
 ```bash
 pnpm install

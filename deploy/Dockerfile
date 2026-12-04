@@ -2,7 +2,19 @@
 #   backend — API (NestJS), при старте накатывает миграции БД
 #   web     — Caddy: отдаёт собранный фронтенд и проксирует /api на backend
 # Версии образов закреплены: обновляем осознанно, проверив сборку и миграции.
+#   dev     — режим разработки: исходники монтируются томом, hot reload (docker compose --profile dev)
 # Собирается из корня репозитория: docker build -f deploy/Dockerfile --target backend .
+
+# ---------- Разработка ----------
+# Только окружение: node, pnpm, openssl. Код — bind-mount из репозитория,
+# зависимости ставит сервис deps в именованные тома (Linux-сборки, не пересекаются с macOS).
+# procps (ps) нужен nest --watch: без него при перезапуске старый процесс API не убивается
+# и держит порт (EADDRINUSE)
+FROM node:22.23.5-slim AS dev
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates procps \
+  && rm -rf /var/lib/apt/lists/* && corepack enable && corepack install -g pnpm@10.34.5
+WORKDIR /app
 
 # ---------- Общая сборка ----------
 FROM node:22.23.5-slim AS build

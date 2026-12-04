@@ -1,7 +1,9 @@
 # Локальный запуск.
-#   pnpm infra:up — только PostgreSQL, для разработки (pnpm dev)
-#   pnpm app:up   — всё приложение целиком в Docker: http://localhost:8081
-#                   (backend + web из deploy/Dockerfile, вход admin@user.ru / password1234)
+#   pnpm docker:dev — разработка целиком в Docker с hot reload: http://localhost:5175
+#                     (Vite + nest --watch, исходники монтируются, вход admin@user.ru / password1234)
+#   pnpm infra:up   — только PostgreSQL, для разработки на хосте (pnpm dev)
+#   pnpm app:up     — собранное приложение целиком в Docker: http://localhost:8081
+#                     (backend + web из deploy/Dockerfile, вход admin@user.ru / password1234)
 # Порты сдвинуты, чтобы не конфликтовать с Транслифтом и другими проектами на машине.
 name: id-master
 
@@ -103,6 +105,118 @@ services:
       backend:
         condition: service_healthy
 
+  # ---------- Разработка в Docker (профиль dev) ----------
+  # Код — bind-mount репозитория, node_modules и dist — в томах контейнера:
+  # нативные пакеты (esbuild, biome, prisma) собраны под Linux и не мешают хосту.
+
+  # Ставит зависимости (pnpm install) и выходит. Повторный запуск — секунды: всё уже в томах.
+  deps:
+    logging: *logging
+    profiles: [dev]
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: dev
+    image: id-master-dev
+    volumes:
+      - .:/app
+      - dev_node_modules:/app/node_modules
+      - dev_backend_node_modules:/app/backend/node_modules
+      - dev_frontend_node_modules:/app/frontend/node_modules
+      - dev_pnpm_store:/pnpm/store
+    environment:
+      CI: "true"
+      # prisma generate в postinstall читает конфиг, к базе не подключается
+      DATABASE_URL: postgresql://idmaster:idmaster@postgres:5432/idmaster?schema=public
+    command: ["pnpm", "install", "--frozen-lockfile", "--store-dir", "/pnpm/store"]
+    restart: "no"
+
+  # API: миграции и первый пользователь при старте, затем nest start --watch
+  backend-dev:
+    logging: *logging
+    profiles: [dev]
+    image: id-master-dev
+    # init — корректно завершает дочерние процессы при остановке и перезапуске
+    init: true
+    working_dir: /app/backend
+    volumes:
+      - .:/app
+      - dev_node_modules:/app/node_modules
+      - dev_backend_node_modules:/app/backend/node_modules
+      - dev_frontend_node_modules:/app/frontend/node_modules
+      - dev_pnpm_store:/pnpm/store
+      # Сборка nest — внутри контейнера: не затирает backend/dist на хосте.
+      # Папка — точка монтирования, удалить её nest не может: отсюда nest-cli.docker.json
+      - dev_backend_dist:/app/backend/dist
+      - dev_files:/data/files
+    environment:
+      <<: *backend-env
+      FRONTEND_ORIGIN: http://localhost:${DEV_WEB_PORT:-5175}
+      SWAGGER: "true"
+      SEED_ADMIN_EMAIL: admin@user.ru
+      SEED_ADMIN_PASSWORD: ${SEED_PASSWORD:-password1234}
+      # e2e изнутри контейнера: docker compose exec backend-dev pnpm test:e2e
+      TEST_DATABASE_URL: postgresql://idmaster:idmaster@postgres:5432/idmaster_test?schema=public
+      PRISMA_HIDE_UPDATE_MESSAGE: "true"
+      # Опрос файлов вместо fs.watch: редакторы сохраняют через замену файла, и на bind-mount
+      # macOS tsc --watch теряет такой файл после первой правки
+      TSC_WATCHFILE: DynamicPriorityPolling
+      TSC_WATCHDIRECTORY: DynamicPriorityPolling
+    command:
+      [
+        "sh",
+        "-c",
+        "pnpm exec prisma migrate deploy && pnpm exec prisma db seed && exec pnpm exec nest start --watch --preserveWatchOutput --config nest-cli.docker.json",
+      ]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      deps:
+        condition: service_completed_successfully
+
+  # Фронтенд: Vite с HMR, /api проксируется на backend-dev
+  web-dev:
+    logging: *logging
+    profiles: [dev]
+    image: id-master-dev
+    init: true
+    working_dir: /app/frontend
+    volumes:
+      - .:/app
+      - dev_node_modules:/app/node_modules
+      - dev_backend_node_modules:/app/backend/node_modules
+      - dev_frontend_node_modules:/app/frontend/node_modules
+      - dev_pnpm_store:/pnpm/store
+    environment:
+      WEB_PORT: ${DEV_WEB_PORT:-5175}
+      API_PROXY: http://backend-dev:3000
+    command: ["pnpm", "exec", "vite", "--host", "0.0.0.0"]
+    ports:
+      - "${DEV_WEB_PORT:-5175}:${DEV_WEB_PORT:-5175}"
+    depends_on:
+      deps:
+        condition: service_completed_successfully
+      backend-dev:
+        condition: service_started
+
 volumes:
   pgdata:
   files:
+  dev_node_modules:
+  dev_backend_node_modules:
+  dev_frontend_node_modules:
+  dev_pnpm_store:
+  dev_backend_dist:
+  dev_files:
