@@ -5,6 +5,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { audit } from '../../common/audit/audit.context.js';
+import { diff } from '../../common/audit/diff.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import {
   ACT_STATUSES,
@@ -151,6 +153,21 @@ const toDto = (row: Act, object: ActObject = null): ActDto => ({
   updatedAt: row.updatedAt.toISOString(),
 });
 
+/** Подписи полей акта для журнала действий. */
+const ACT_FIELD_LABELS: Record<string, string> = {
+  number: 'номер',
+  status: 'статус',
+  startDate: 'дата начала',
+  endDate: 'дата окончания',
+  works: 'п.1 работы',
+  materials: 'п.3 материалы',
+  scheme: 'п.4 схемы',
+  standards: 'п.6 нормативы',
+  subsequent: 'п.7 последующие работы',
+  section: 'раздел',
+  subsection: 'подраздел',
+};
+
 @Injectable()
 export class ActsService {
   constructor(
@@ -186,6 +203,11 @@ export class ActsService {
     }
     await this.reset(importId);
     await this.sync(importId);
+    const ctx = audit();
+    if (ctx) {
+      ctx.summary = 'Акты пересобраны заново';
+      ctx.importId = importId;
+    }
     return this.list(importId);
   }
 
@@ -233,6 +255,54 @@ export class ActsService {
         ...(patch.subsection !== undefined ? { subsection: patch.subsection } : {}),
       },
     });
+
+    // Журнал: что поменялось — { поле: [было, стало] } и подпись «Акт №N — изменены …»
+    const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
+    const changes = diff(
+      {
+        number: act.number,
+        status: act.status,
+        startDate: day(act.startDate),
+        endDate: day(act.endDate),
+        works: act.works,
+        scheme: act.scheme ?? null,
+        standards: act.standards,
+        subsequent: act.subsequent ?? null,
+        section: act.section ?? null,
+        subsection: act.subsection ?? null,
+      },
+      {
+        number: patch.number,
+        status: patch.status,
+        startDate: patch.startDate,
+        endDate: patch.endDate,
+        works: patch.works,
+        scheme: patch.scheme,
+        standards: patch.standards,
+        subsequent: patch.subsequent,
+        section: patch.section,
+        subsection: patch.subsection,
+      },
+    ) as Record<string, unknown>;
+    // Материалы сравниваем по сути (позиция, текст, количество, документ качества),
+    // а не по JSON: порядок ключей и значения по умолчанию дали бы ложные «изменения»
+    const sig = (list: ActMaterialDto[]) =>
+      JSON.stringify(list.map((m) => [m.positionId, m.name, m.qty, m.qualityDocumentId ?? null]));
+    const beforeMaterials = act.materials as ActMaterialDto[];
+    const afterMaterials = row.materials as ActMaterialDto[];
+    if (sig(beforeMaterials) !== sig(afterMaterials)) {
+      changes.materials = [`${beforeMaterials.length} шт.`, `${afterMaterials.length} шт.`];
+    }
+    const auditCtx = audit();
+    if (auditCtx) {
+      const fields = Object.keys(changes).map((k) => ACT_FIELD_LABELS[k] ?? k);
+      auditCtx.entityId = actId;
+      auditCtx.importId = act.importId;
+      auditCtx.summary = fields.length
+        ? `Акт №${row.number} — изменены: ${fields.join(', ')}`
+        : `Акт №${row.number} — сохранён без изменений`;
+      if (fields.length) auditCtx.changes = changes;
+    }
     return this.dtoFor(row);
   }
 
@@ -358,6 +428,12 @@ export class ActsService {
     });
 
     await this.renumber(importId);
+    const ctx = audit();
+    if (ctx) {
+      ctx.summary = `Объединены акты: ${body.actIds.length} → 1`;
+      ctx.changes = { merged: body.actIds.length as unknown, into: 1 };
+      ctx.importId = importId;
+    }
     return this.list(importId);
   }
 
@@ -384,6 +460,12 @@ export class ActsService {
           this.prisma.act.update({ where: { id: u.id }, data: { number: u.number } }),
         ),
       );
+    }
+    const ctx = audit();
+    if (ctx) {
+      ctx.summary = `Перенумерованы акты: ${updates.length} шт.`;
+      ctx.changes = { affected: updates.length as unknown };
+      ctx.importId = importId;
     }
     return this.list(importId);
   }
@@ -429,6 +511,15 @@ export class ActsService {
       });
     });
     if (updates.length) await this.prisma.$transaction(updates);
+    const actCtx = audit();
+    if (actCtx) {
+      actCtx.summary = `Расставлены даты: ${result.assigned} из ${result.unassigned + result.assigned} актов`;
+      actCtx.changes = {
+        assigned: result.assigned as unknown,
+        unassigned: result.unassigned as unknown,
+      };
+      actCtx.importId = importId;
+    }
     return {
       assigned: result.assigned,
       unassigned: result.unassigned,
@@ -495,6 +586,13 @@ export class ActsService {
           });
         }),
     );
+    const mctx = audit();
+    if (mctx) {
+      const target = actId ? acts.find((a) => a.id === actId) : null;
+      mctx.summary = `Материал «${position.name}» — ${target ? `в акт №${target.number}` : 'без акта'}`;
+      mctx.changes = { positionId, targetActId: actId };
+      mctx.importId = importId;
+    }
     return this.list(importId);
   }
 
@@ -562,6 +660,13 @@ export class ActsService {
     await this.prisma.act.delete({ where: { id: actId } });
     // После удаления номера незафиксированных актов идут подряд
     await this.renumber(act.importId);
+    // Подпись — после renumber: он кладёт в журнал свою
+    const ctx = audit();
+    if (ctx) {
+      ctx.summary = `Удалён акт №${act.number}`;
+      ctx.changes = undefined;
+      ctx.importId = act.importId;
+    }
   }
 
   private objectOfImport(importId: string): Promise<ActObject> {

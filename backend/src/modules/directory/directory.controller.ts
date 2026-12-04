@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { z } from 'zod';
+import { Audit } from '../../common/audit/audit.decorators.js';
 import {
   idSchema,
   type ObjectDetails,
@@ -55,6 +56,7 @@ export class OrganizationsController {
     return this.organizations.page(query);
   }
 
+  @Audit('organization.import')
   @Post('import')
   import(
     @Body({ schema: organizationsImportSchema })
@@ -63,6 +65,7 @@ export class OrganizationsController {
     return this.organizations.import(body);
   }
 
+  @Audit('organization.create')
   @Post()
   create(
     @Body({ schema: organizationInputSchema })
@@ -71,6 +74,7 @@ export class OrganizationsController {
     return this.organizations.create(body);
   }
 
+  @Audit('organization.update')
   @Patch(':id')
   update(
     @Param('id', { schema: idSchema }) id: string,
@@ -80,6 +84,7 @@ export class OrganizationsController {
     return this.organizations.update(id, body);
   }
 
+  @Audit('organization.delete')
   @Delete(':id')
   @HttpCode(204)
   async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
@@ -109,6 +114,7 @@ export class ObjectsController {
     return this.objects.get(id);
   }
 
+  @Audit('object.create')
   @Post()
   create(
     @Body({ schema: objectInputSchema }) body: z.output<typeof objectInputSchema>,
@@ -116,6 +122,7 @@ export class ObjectsController {
     return this.objects.create(body);
   }
 
+  @Audit('object.update')
   @Patch(':id')
   update(
     @Param('id', { schema: idSchema }) id: string,
@@ -124,12 +131,14 @@ export class ObjectsController {
     return this.objects.update(id, body);
   }
 
+  @Audit('object.delete')
   @Delete(':id')
   @HttpCode(204)
   async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
     await this.objects.remove(id);
   }
 
+  @Audit('object.representatives')
   @Put(':id/representatives')
   setRepresentatives(
     @Param('id', { schema: idSchema }) id: string,
@@ -163,6 +172,7 @@ export class RepresentativesController {
     return this.representatives.get(id);
   }
 
+  @Audit('representative.create')
   @Post()
   create(
     @Body({ schema: representativeInputSchema })
@@ -171,6 +181,7 @@ export class RepresentativesController {
     return this.representatives.create(body);
   }
 
+  @Audit('representative.update')
   @Patch(':id')
   update(
     @Param('id', { schema: idSchema }) id: string,
@@ -180,12 +191,14 @@ export class RepresentativesController {
     return this.representatives.update(id, body);
   }
 
+  @Audit('representative.delete')
   @Delete(':id')
   @HttpCode(204)
   async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
     await this.representatives.remove(id);
   }
 
+  @Audit('representative.document.create')
   @Post(':id/documents')
   addDocument(
     @Param('id', { schema: idSchema }) id: string,
@@ -195,6 +208,7 @@ export class RepresentativesController {
     return this.representatives.addDocument(id, body);
   }
 
+  @Audit('representative.document.update')
   @Patch(':id/documents/:documentId')
   updateDocument(
     @Param('id', { schema: idSchema }) id: string,
@@ -205,6 +219,7 @@ export class RepresentativesController {
     return this.representatives.updateDocument(id, documentId, body);
   }
 
+  @Audit('representative.document.delete')
   @Delete(':id/documents/:documentId')
   @HttpCode(204)
   async removeDocument(

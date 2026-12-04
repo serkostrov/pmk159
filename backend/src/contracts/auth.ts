@@ -7,13 +7,37 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.input<typeof loginSchema>;
 
-/** Текущий пользователь — ответ `GET /auth/me` и `POST /auth/login`. Ролей нет (ТЗ). */
+export const ROLES = ['admin', 'user'] as const;
+export type Role = (typeof ROLES)[number];
+
+export const ROLE_LABELS: Record<Role, string> = {
+  admin: 'Администратор',
+  user: 'Пользователь',
+};
+
+/** Текущий пользователь — ответ `GET /auth/me` и `POST /auth/login`. */
 export type SessionUser = {
   id: string;
   /** Почта — она же логин */
   email: string;
   fullName: string;
+  role: Role;
+  /** Пароль задан администратором: при первом входе система требует его сменить */
+  mustChangePassword: boolean;
 };
+
+/** Профиль: смена ФИО. */
+export const profileUpdateSchema = z.object({
+  fullName: z.string().trim().min(2, 'Минимум 2 символа').max(200, 'Не больше 200 символов'),
+});
+export type ProfileUpdate = z.output<typeof profileUpdateSchema>;
+
+/** Смена почты: нужен текущий пароль. */
+export const emailChangeSchema = z.object({
+  email: emailSchema,
+  current: z.string().min(1, 'Введите текущий пароль').max(200),
+});
+export type EmailChange = z.output<typeof emailChangeSchema>;
 
 export const passwordChangeSchema = z
   .object({

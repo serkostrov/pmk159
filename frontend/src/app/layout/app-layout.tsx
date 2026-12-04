@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
-import { useCurrentUser, useLogout } from '@/entities/session';
+import { Link, Navigate, Outlet, useLocation } from 'react-router';
+import { useCurrentUser } from '@/entities/session';
 import { ThemeToggle } from '@/features/theme-toggle';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
@@ -9,15 +9,16 @@ import {
   Badge,
   Building2,
   Domain,
+  History,
   type IconComponent,
   Inventory,
-  LogOut,
   Menu,
   Rule,
   SidebarCollapse,
   SidebarExpand,
   Tune,
   UploadFile,
+  Users,
   Verified,
 } from '@/shared/ui/icons';
 import { Logo, LogoMark } from '@/shared/ui/logo';
@@ -48,6 +49,8 @@ const NAV: NavGroup[] = [
     items: [
       { to: '/rules', label: 'Правила актов', icon: Rule },
       { to: '/profiles', label: 'Профили разметки', icon: Tune },
+      { to: '/users', label: 'Пользователи', icon: Users },
+      { to: '/audit', label: 'Журнал действий', icon: History },
     ],
   },
 ];
@@ -58,7 +61,6 @@ const NAV: NavGroup[] = [
  */
 export function AppLayout() {
   const user = useCurrentUser();
-  const logout = useLogout();
   const [menuOpen, setMenuOpen] = useState(false);
   // Компактное меню — только иконки: больше места широким таблицам и предпросмотру акта
   const [compact, setCompact] = useState(() => localStorage.getItem(COMPACT_KEY) === '1');
@@ -75,6 +77,9 @@ export function AppLayout() {
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
   }, [pathname]);
+
+  // Пока стоит mustChangePassword, доступ к приложению закрыт: сначала смена пароля
+  if (user.mustChangePassword) return <Navigate to="/force-password" replace />;
 
   return (
     // Оболочка ровно в высоту экрана: меню неподвижно, прокручивается только <main>
@@ -107,28 +112,25 @@ export function AppLayout() {
               compact && 'flex-col',
             )}
           >
-            <div
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-sm font-bold text-info shadow-raised"
-              title={compact ? `${user.fullName}\n${user.email}` : undefined}
+            <Link
+              to="/account"
+              title={compact ? `${user.fullName}\n${user.email}` : 'Профиль'}
+              className="flex min-w-0 items-center gap-1 rounded-lg p-0.5 transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+              onClick={(e) => {
+                if (compact) e.stopPropagation();
+              }}
             >
-              {initials(user.fullName)}
-            </div>
-            {!compact && (
-              <div className="min-w-0 flex-1 px-1.5">
-                <div className="truncate text-sm font-semibold">{user.fullName}</div>
-                <div className="truncate text-xs text-muted-foreground">{user.email}</div>
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-sm font-bold text-info shadow-raised">
+                {initials(user.fullName)}
               </div>
-            )}
+              {!compact && (
+                <div className="min-w-0 flex-1 px-1.5">
+                  <div className="truncate text-sm font-semibold">{user.fullName}</div>
+                  <div className="truncate text-xs text-muted-foreground">{user.email}</div>
+                </div>
+              )}
+            </Link>
             <ThemeToggle />
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Выйти"
-              title="Выйти"
-              onClick={() => logout.mutate()}
-            >
-              <LogOut />
-            </Button>
           </div>
         </aside>
         {/* Кнопка на кромке меню: свернуть до иконок и обратно */}
@@ -150,9 +152,6 @@ export function AppLayout() {
             <Logo subtitle={false} className="[&_svg]:size-7" />
           </Link>
           <ThemeToggle />
-          <Button variant="ghost" size="icon" aria-label="Выйти" onClick={() => logout.mutate()}>
-            <LogOut />
-          </Button>
           <Button
             variant="ghost"
             size="icon"
@@ -169,7 +168,11 @@ export function AppLayout() {
             <DialogTitle className="sr-only">Меню</DialogTitle>
             <DialogDescription className="sr-only">Разделы приложения</DialogDescription>
             <NavGroups onNavigate={() => setMenuOpen(false)} />
-            <div className="flex items-center gap-3 rounded-xl bg-muted/70 p-2">
+            <Link
+              to="/account"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-3 rounded-xl bg-muted/70 p-2 transition-colors hover:bg-accent"
+            >
               <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-sm font-bold text-info shadow-raised">
                 {initials(user.fullName)}
               </div>
@@ -177,7 +180,7 @@ export function AppLayout() {
                 <div className="truncate text-sm font-semibold">{user.fullName}</div>
                 <div className="truncate text-xs text-muted-foreground">{user.email}</div>
               </div>
-            </div>
+            </Link>
           </DialogContent>
         </Dialog>
         <main

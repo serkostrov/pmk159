@@ -43,7 +43,13 @@ describe('Health и авторизация (e2e)', () => {
   it('вход, /me и выход', async () => {
     const { agent, user } = await signIn(app);
     const me = await agent.get('/api/auth/me').expect(200);
-    expect(me.body).toEqual({ id: user.id, email: user.email, fullName: user.fullName });
+    expect(me.body).toEqual({
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      role: 'admin',
+      mustChangePassword: false,
+    });
 
     await agent.post('/api/auth/logout').expect(204);
     await agent.get('/api/auth/me').expect(401);

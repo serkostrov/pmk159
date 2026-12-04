@@ -21,7 +21,7 @@ async function seedAdmin() {
   await prisma.user.upsert({
     where: { email },
     update: reset ? { passwordHash, isActive: true, failedLogins: 0, lockedUntil: null } : {},
-    create: { email, passwordHash, fullName: 'Инженер ПТО' },
+    create: { email, passwordHash, fullName: 'Инженер ПТО', role: 'admin' },
   });
 }
 

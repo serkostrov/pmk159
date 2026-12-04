@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Query, Res, StreamableFile } from '
 import { ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { z } from 'zod';
+import { Audit } from '../../common/audit/audit.decorators.js';
 import {
   idSchema,
   type Page,
@@ -48,6 +49,7 @@ export class ReferenceWorksController {
     return this.works.compare(from, to);
   }
 
+  @Audit('reference.import')
   @Post('import')
   import(
     @Body({ schema: referenceImportSchema })

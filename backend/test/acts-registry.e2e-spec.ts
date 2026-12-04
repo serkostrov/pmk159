@@ -239,4 +239,34 @@ describe('Реестр актов: объединение, номера, дат�
       .expect(201);
     expect(created.body).toMatchObject({ works: 'Дополнительный акт', number: '4' });
   });
+
+  it('журнал: правка акта — «было → стало», объединение и пересборка записаны', async () => {
+    const { agent, user } = await signIn(app);
+    const { id } = await upload(agent);
+    const acts = (await agent.get(`/api/imports/${id}/acts`).expect(200)).body;
+    const [a, b] = acts;
+    await agent
+      .patch(`/api/acts/${a.id}`)
+      .send({ works: 'Новый п.1', startDate: '2025-04-02' })
+      .expect(200);
+    const update = await prisma.auditLog.findFirstOrThrow({
+      where: { action: 'act.update', entityId: a.id },
+    });
+    expect(update.userId).toBe(user.id);
+    expect(update.importId).toBe(id);
+    expect(update.summary).toBe(`Акт №${a.number} — изменены: дата начала, п.1 работы`);
+    expect(update.changes).toMatchObject({ works: [a.works, 'Новый п.1'] });
+
+    await agent
+      .post(`/api/imports/${id}/acts/merge`)
+      .send({ actIds: [a.id, b.id] })
+      .expect(201);
+    await agent.post(`/api/imports/${id}/acts/recreate`).expect(201);
+    const rows = await prisma.auditLog.findMany({
+      where: { importId: id },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(rows.map((r) => r.action)).toEqual(['act.update', 'act.merge', 'act.recreate']);
+    expect(rows[1]?.summary).toBe('Объединены акты: 2 → 1');
+  });
 });

@@ -13,14 +13,20 @@ datasource db {
   provider = "postgresql"
 }
 
-/// Инженер ПТО. Ролей нет (ТЗ): все вошедшие видят и правят всё.
+/// Инженер ПТО. Роли: admin и user (этап 10). Администратор дополнительно управляет пользователями.
 model User {
   id           String    @id @default(uuid()) @db.Uuid
   /// Почта — логин
   email        String    @unique
   fullName     String
   passwordHash String
-  isActive     Boolean   @default(true)
+  /// admin | user. Администратор может всё, что и user, плюс управление пользователями.
+  role               Role     @default(user)
+  /// Новый/сброшенный пароль: при первом входе система требует его сменить
+  mustChangePassword Boolean  @default(false)
+  /// Мягкое удаление: строка остаётся, журнал продолжает на неё ссылаться
+  deletedAt          DateTime?
+  isActive           Boolean  @default(true)
   /// Неверные пароли подряд; после серии вход блокируется на время
   failedLogins Int       @default(0)
   lockedUntil  DateTime?
@@ -28,7 +34,41 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  sessions Session[]
+  sessions  Session[]
+  auditLogs AuditLog[]
+}
+
+enum Role {
+  admin
+  user
+}
+
+/// Журнал действий: кто, что и когда сделал (этап 10). Пишется на каждое изменение данных.
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now())
+  userId    String?  @db.Uuid
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// ФИО на момент действия: запись читается и после переименования
+  userName  String?
+  /// Код из каталога AUDIT_ACTIONS: 'act.update', 'object.create'…
+  action    String
+  entity    String?
+  entityId  String?
+  /// Для ссылок и фильтров: импорт и объект, к которым относится действие
+  importId  String?  @db.Uuid
+  objectId  String?  @db.Uuid
+  /// Человеческое описание: «Акт №12 — изменены п.1 и даты»
+  summary   String
+  /// { поле: [было, стало] } или прочие подробности
+  changes   Json?
+  ip        String?
+  userAgent String?
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([entity, entityId])
+  @@index([importId])
 }
 
 model Session {

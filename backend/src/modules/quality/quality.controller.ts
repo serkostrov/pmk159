@@ -17,6 +17,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { z } from 'zod';
+import { Audit } from '../../common/audit/audit.decorators.js';
 import {
   type ImportQualityReport,
   idSchema,
@@ -47,6 +48,7 @@ export class QualityDocumentsController {
     return this.documents.page(query);
   }
 
+  @Audit('quality.create')
   @Post()
   create(
     @Body({ schema: qualityDocumentInputSchema })
@@ -55,6 +57,7 @@ export class QualityDocumentsController {
     return this.documents.create(body);
   }
 
+  @Audit('quality.update')
   @Patch(':id')
   update(
     @Param('id', { schema: idSchema }) id: string,
@@ -64,12 +67,14 @@ export class QualityDocumentsController {
     return this.documents.update(id, body);
   }
 
+  @Audit('quality.delete')
   @Delete(':id')
   @HttpCode(204)
   async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
     await this.documents.remove(id);
   }
 
+  @Audit('quality.pdf')
   @Post(':id/pdf')
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: PDF_MAX_BYTES } }))
@@ -108,6 +113,7 @@ export class ImportQualityController {
     return this.documents.importReport(id);
   }
 
+  @Audit('quality.apply')
   @Post(':id/quality/apply')
   apply(
     @Param('id', { schema: idSchema }) id: string,

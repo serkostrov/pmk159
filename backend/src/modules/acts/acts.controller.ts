@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { z } from 'zod';
+import { Audit } from '../../common/audit/audit.decorators.js';
 import {
   type ActDto,
   type ActsDatesResult,
@@ -30,6 +31,7 @@ export class ActsController {
   }
 
   /** Ручной акт в реестре. */
+  @Audit('act.create')
   @Post()
   create(
     @Param('importId', { schema: idSchema }) importId: string,
@@ -39,6 +41,7 @@ export class ActsController {
   }
 
   /** Объединить акты: п.1 через запятую, материалы без дублей, даты min–max. */
+  @Audit('act.merge')
   @Post('merge')
   merge(
     @Param('importId', { schema: idSchema }) importId: string,
@@ -48,6 +51,7 @@ export class ActsController {
   }
 
   /** Перенумеровать незафиксированные номера. */
+  @Audit('act.renumber')
   @Post('renumber')
   renumber(
     @Param('importId', { schema: idSchema }) importId: string,
@@ -57,6 +61,7 @@ export class ActsController {
   }
 
   /** Расставить даты по рабочим дням периода КС-2. */
+  @Audit('act.dates')
   @Post('dates')
   dates(
     @Param('importId', { schema: idSchema }) importId: string,
@@ -72,12 +77,14 @@ export class ActsController {
   }
 
   /** Заново собрать акты по правилам (ручные правки этого импорта теряются). */
+  @Audit('act.recreate')
   @Post('recreate')
   recreate(@Param('importId', { schema: idSchema }) importId: string): Promise<ActDto[]> {
     return this.acts.recreate(importId);
   }
 
   /** Ручная перепривязка материала: другой акт (actId) или «без акта» (null). */
+  @Audit('act.materials')
   @Patch('materials')
   linkMaterial(
     @Param('importId', { schema: idSchema }) importId: string,
@@ -97,6 +104,7 @@ export class ActController {
     return this.acts.all();
   }
 
+  @Audit('act.update')
   @Patch(':id')
   update(
     @Param('id', { schema: idSchema }) id: string,
@@ -105,6 +113,7 @@ export class ActController {
     return this.acts.update(id, body);
   }
 
+  @Audit('act.delete')
   @Delete(':id')
   @HttpCode(204)
   async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
@@ -123,11 +132,13 @@ export class WorkLinksController {
     return this.rules.links();
   }
 
+  @Audit('work_link.create')
   @Post()
   save(@Body({ schema: workLinkSchema }) body: z.output<typeof workLinkSchema>) {
     return this.rules.saveLink(body);
   }
 
+  @Audit('work_link.delete')
   @Delete(':id')
   @HttpCode(204)
   async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
@@ -146,11 +157,13 @@ export class PlaceRulesController {
     return this.rules.places();
   }
 
+  @Audit('place_rule.create')
   @Post()
   save(@Body({ schema: placeRuleSchema }) body: z.output<typeof placeRuleSchema>) {
     return this.rules.savePlace(body);
   }
 
+  @Audit('place_rule.delete')
   @Delete(':id')
   @HttpCode(204)
   async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
@@ -169,11 +182,13 @@ export class SpRulesController {
     return this.rules.spRules();
   }
 
+  @Audit('sp_rule.create')
   @Post()
   save(@Body({ schema: spRuleSchema }) body: z.output<typeof spRuleSchema>) {
     return this.rules.saveSpRule(body);
   }
 
+  @Audit('sp_rule.delete')
   @Delete(':id')
   @HttpCode(204)
   async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {

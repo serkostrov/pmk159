@@ -29,7 +29,7 @@ const base = {
 };
 
 /** Список с сортировкой по одному из перечисленных полей. */
-const listQuery = <const S extends readonly [string, ...string[]]>(sort: S) =>
+export const listQuery = <const S extends readonly [string, ...string[]]>(sort: S) =>
   z.object({ ...base, sort: z.preprocess(blank, z.enum(sort).optional()) });
 
 const optionalEnum = <const E extends readonly [string, ...string[]]>(values: E) =>

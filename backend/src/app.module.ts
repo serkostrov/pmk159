@@ -1,11 +1,14 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { AuditInterceptor } from './common/audit/audit.interceptor.js';
+import { AuditModule } from './common/audit/audit.service.js';
 import { envSchema } from './common/config/env.js';
 import { FilesModule } from './common/files/files.service.js';
 import { PrismaModule } from './common/prisma/prisma.module.js';
 import { PrismaExceptionFilter } from './common/prisma/prisma-exception.filter.js';
 import { ActsModule } from './modules/acts/acts.module.js';
+import { AuditModuleRead } from './modules/audit/audit.module.read.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { DirectoryModule } from './modules/directory/directory.module.js';
 import { ExportModule } from './modules/export/export.module.js';
@@ -15,12 +18,14 @@ import { JournalModule } from './modules/journal/journal.module.js';
 import { MergeModule } from './modules/merge/merge.module.js';
 import { QualityModule } from './modules/quality/quality.module.js';
 import { ReferenceModule } from './modules/reference/reference.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validationSchema: envSchema }),
     PrismaModule,
     FilesModule,
+    AuditModule,
     AuthModule,
     HealthModule,
     ImportsModule,
@@ -31,7 +36,12 @@ import { ReferenceModule } from './modules/reference/reference.module.js';
     ExportModule,
     QualityModule,
     ReferenceModule,
+    UsersModule,
+    AuditModuleRead,
   ],
-  providers: [{ provide: APP_FILTER, useClass: PrismaExceptionFilter }],
+  providers: [
+    { provide: APP_FILTER, useClass: PrismaExceptionFilter },
+    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
+  ],
 })
 export class AppModule {}

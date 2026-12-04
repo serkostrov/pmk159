@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
+import { audit } from '../../common/audit/audit.context.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import type { ActMaterialDto, ActUpdate } from '../../contracts/index.js';
 import { activeDocument, documentLabel, formatDateRu, materialsText } from '../../core/index.js';
@@ -90,7 +91,16 @@ export class ExportService {
     const act = draft ? withDraft(saved, draft) : saved;
     const template = await this.templates.buffer();
     const buffer = this.render(template, this.dataOf(act, object));
-    if (mark) await this.markExported([act.id]);
+    if (mark) {
+      await this.markExported([act.id]);
+      const ctx = audit();
+      if (ctx) {
+        ctx.summary = `Выгружен акт №${act.number}`;
+        ctx.changes = { numbers: [act.number as unknown] };
+        ctx.importId = importId;
+        ctx.entityId = act.id;
+      }
+    }
     return { buffer, fileName: `${this.fileBase(act)}.docx` };
   }
 
@@ -120,6 +130,12 @@ export class ExportService {
       zip.file('АОСР — общий документ.docx', mergeDocxBodies(rendered.map((item) => item.buffer)));
     }
     await this.markExported(acts.map((act) => act.id));
+    const ctx = audit();
+    if (ctx) {
+      ctx.summary = `Выгружены акты: №${acts.map((a) => a.number).join(', ')}`;
+      ctx.changes = { numbers: acts.map((a) => a.number as unknown) };
+      ctx.importId = importId;
+    }
     return {
       buffer: zip.generate({ type: 'nodebuffer' }) as Buffer,
       fileName: `АОСР_${acts.length}_актов.zip`,

@@ -1,5 +1,6 @@
 import { type ComponentType, lazy, type ReactNode, Suspense } from 'react';
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Navigate } from 'react-router';
+import { useCurrentUser } from '@/entities/session';
 import { ErrorPage } from '@/pages/error';
 import { LoginPage } from '@/pages/login';
 import { NotFoundPage } from '@/pages/not-found';
@@ -29,13 +30,33 @@ const RepresentativesPage = page(() => import('@/pages/representatives'), 'Repre
 const QualityPage = page(() => import('@/pages/quality'), 'QualityPage');
 const ReferencePage = page(() => import('@/pages/reference'), 'ReferencePage');
 const ReferenceImportPage = page(() => import('@/pages/reference'), 'ReferenceImportPage');
+const AccountPage = page(() => import('@/pages/account'), 'AccountPage');
+const UsersPage = page(() => import('@/pages/users'), 'UsersPage');
+const AuditPage = page(() => import('@/pages/audit'), 'AuditPage');
+const ForcePasswordPage = page(() => import('@/pages/force-password'), 'ForcePasswordPage');
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<PageLoader />}>{children}</Suspense>;
 }
 
+/** Страница смены пароля без каркаса: если пароль уже сменён — уводим на главную. */
+function ForcePasswordLayout() {
+  const user = useCurrentUser();
+  if (!user.mustChangePassword) return <Navigate to="/" replace />;
+  return (
+    <Lazy>
+      <ForcePasswordPage />
+    </Lazy>
+  );
+}
+
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage />, errorElement: <ErrorPage /> },
+  {
+    element: <RequireAuth>{null}</RequireAuth>,
+    errorElement: <ErrorPage />,
+    children: [{ path: '/force-password', element: <ForcePasswordLayout /> }],
+  },
   {
     element: (
       <RequireAuth>
@@ -157,6 +178,30 @@ export const router = createBrowserRouter([
             element: (
               <Lazy>
                 <RepresentativesPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'account',
+            element: (
+              <Lazy>
+                <AccountPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'users',
+            element: (
+              <Lazy>
+                <UsersPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'audit',
+            element: (
+              <Lazy>
+                <AuditPage />
               </Lazy>
             ),
           },

@@ -16,6 +16,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { z } from 'zod';
+import { Audit, NoAudit } from '../../common/audit/audit.decorators.js';
 import {
   actsExportSchema,
   actUpdateSchema,
@@ -52,6 +53,7 @@ export class ExportController {
   }
 
   /** Предпросмотр с несохранёнными правками формы: документ меняется вместе с полями. */
+  @NoAudit()
   @Post('imports/:importId/acts/:actId/preview')
   @HttpCode(200)
   async previewDraft(
@@ -67,6 +69,7 @@ export class ExportController {
   }
 
   /** Один акт: после успешной сборки помечается выгруженным. */
+  @Audit('act.export', { id: 'actId' })
   @Get('imports/:importId/acts/:actId/docx')
   async single(
     @Param('importId', { schema: idSchema }) importId: string,
@@ -80,6 +83,7 @@ export class ExportController {
   }
 
   /** Пакет: zip с отдельными файлами и, по выбору, общим docx. */
+  @Audit('act.export', { id: false })
   @Post('imports/:importId/acts/export')
   async package(
     @Param('importId', { schema: idSchema }) importId: string,
@@ -103,6 +107,7 @@ export class TemplatesController {
     return this.templates.list();
   }
 
+  @Audit('template.create')
   @Post()
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_TEMPLATE_BYTES } }))
@@ -114,11 +119,13 @@ export class TemplatesController {
     return this.templates.upload(file, body.name, body.mapping);
   }
 
+  @Audit('template.default')
   @Patch(':id/default')
   setDefault(@Param('id', { schema: idSchema }) id: string): Promise<TemplateDto> {
     return this.templates.setDefault(id);
   }
 
+  @Audit('template.delete')
   @Delete(':id')
   @HttpCode(204)
   async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {

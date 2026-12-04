@@ -1,4 +1,5 @@
 export * from './acts.js';
+export * from './audit.js';
 export * from './auth.js';
 export * from './common.js';
 export * from './directory.js';
@@ -9,3 +10,4 @@ export * from './list.js';
 export * from './quality.js';
 export * from './reference.js';
 export * from './rules.js';
+export * from './users.js';

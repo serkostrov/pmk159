@@ -17,6 +17,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { z } from 'zod';
+import { Audit } from '../../common/audit/audit.decorators.js';
 import {
   type ImportDetails,
   type ImportListItem,
@@ -50,6 +51,7 @@ export class ImportsController {
   }
 
   /** multipart: файл Excel + поле `payload` — JSON с листом и разметкой. */
+  @Audit('import.create')
   @Post()
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_IMPORT_BYTES } }))
@@ -66,6 +68,7 @@ export class ImportsController {
   }
 
   /** Связать импорт с объектом: из карточки берутся шапка и дата договора. */
+  @Audit('import.update')
   @Patch(':id/object')
   setObject(
     @Param('id', { schema: idSchema }) id: string,
@@ -93,6 +96,7 @@ export class ImportsController {
     return new StreamableFile(body);
   }
 
+  @Audit('import.delete')
   @Delete(':id')
   @HttpCode(204)
   async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
@@ -111,6 +115,7 @@ export class ImportProfilesController {
   }
 
   /** Сохранение разметки: тот же формат (отпечаток + лист) обновляет существующий профиль. */
+  @Audit('profile.create')
   @Post()
   save(
     @Body({ schema: importProfileSaveSchema }) body: z.output<typeof importProfileSaveSchema>,
@@ -118,6 +123,7 @@ export class ImportProfilesController {
     return this.profiles.save(body);
   }
 
+  @Audit('profile.update')
   @Patch(':id')
   rename(
     @Param('id', { schema: idSchema }) id: string,
@@ -126,6 +132,7 @@ export class ImportProfilesController {
     return this.profiles.rename(id, body.name);
   }
 
+  @Audit('profile.delete')
   @Delete(':id')
   @HttpCode(204)
   async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {

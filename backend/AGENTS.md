@@ -7,7 +7,9 @@ NestJS 12 (ESM-only). Документация: https://docs.nestjs.com/llms.txt
 - БД — PostgreSQL + Prisma 7 (`prisma/schema.prisma`, клиент генерируется в `src/generated/prisma`, не редактировать). Один `PrismaService` на приложение.
 - Файлы — на диске, `FilesService` (`src/common/files`), папка `FILES_DIR`. S3 не используем: на общем сервере студии мало памяти.
 - Конфиг — `@nestjs/config`, переменные описаны в `.env.example`.
-- Ролей нет (ТЗ): все маршруты закрыты входом, кроме `@Public()`.
+- Роли `admin` и `user` (вне ТЗ, по поручению студии): доступ к управлению пользователями — только `@AdminOnly()`, остальное одинаково для обеих ролей.
+- Пока стоит `mustChangePassword`, guard пропускает только маршруты с `@AllowWhilePasswordChange()` (`GET /auth/me`, `POST /auth/password`) и публичный выход; остальное — 403 `PASSWORD_CHANGE_REQUIRED`.
+- **Каждый изменяющий обработчик (POST/PUT/PATCH/DELETE) — с `@Audit(...)` или `@NoAudit()`**: журнал действий пишется автоматически глобальным интерцептором. Подробности сервис кладёт через `audit()` из `common/audit/audit.context.ts` (AsyncLocalStorage, `req` тянуть не нужно): `summary`, `changes` в виде `{ поле: [было, стало] }` (помощник `diff`), при необходимости `entityId`, `importId`. Сам `auditService.write` в обработчике с `@Audit` не вызывать — будет две строки. Запасной вариант — подпись из каталога `AUDIT_ACTIONS` и тело запроса без секретов. Ошибка записи в журнал не роняет ответ. `test/audit-coverage.e2e-spec.ts` падает, если декоратора нет.
 
 ## Код, общий с фронтендом
 

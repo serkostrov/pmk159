@@ -38,7 +38,11 @@ export class SessionService {
     if (!session) return null;
 
     const now = Date.now();
-    if (session.expiresAt.getTime() <= now || !session.user.isActive) {
+    if (
+      session.expiresAt.getTime() <= now ||
+      !session.user.isActive ||
+      session.user.deletedAt !== null
+    ) {
       await this.prisma.session.delete({ where: { id: session.id } }).catch(() => undefined);
       return null;
     }
@@ -64,15 +68,23 @@ export class SessionService {
     });
   }
 
+  /** Отозвать сессии пользователя: при удалении, «выйти на других», новом пароле. */
   async revokeAllForUser(userId: string) {
     await this.prisma.session.deleteMany({ where: { userId } });
   }
+
+  /** Отозвать все сессии следующих пользователей (при неудачных входах не нужно). */
+  async revokeUsers(userIds: string[]) {
+    await this.prisma.session.deleteMany({ where: { userId: { in: userIds } } });
+  }
 }
 
-type UserForSession = Pick<User, 'id' | 'email' | 'fullName'>;
+type UserForSession = Pick<User, 'id' | 'email' | 'fullName' | 'role' | 'mustChangePassword'>;
 
 export const toSessionUser = (user: UserForSession): SessionUser => ({
   id: user.id,
   email: user.email,
   fullName: user.fullName,
+  role: user.role,
+  mustChangePassword: user.mustChangePassword,
 });

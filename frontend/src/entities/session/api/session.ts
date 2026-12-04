@@ -32,6 +32,24 @@ export function useCurrentUser(): SessionUser {
   return last.current;
 }
 
+/** Пользователь — администратор. Кнопки, недоступные роли, не показываем. */
+export function useIsAdmin(): boolean {
+  const user = useCurrentUser();
+  return user.role === 'admin';
+}
+
+/** Код ошибки, когда обязательна смена пароля (403 от AuthGuard). */
+export const PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED';
+
+/** Ответ 403 с кодом смены пароля? */
+export function isPasswordChangeRequired(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 403 &&
+    (error.body as { code?: string } | undefined)?.code === PASSWORD_CHANGE_REQUIRED
+  );
+}
+
 export function useLogin() {
   const qc = useQueryClient();
   return useMutation({
@@ -53,5 +71,41 @@ export function useLogout() {
       qc.setQueryData(sessionKey, null);
       qc.removeQueries({ predicate: (query) => query.queryKey[0] !== sessionKey[0] });
     },
+  });
+}
+
+/** Профиль: смена ФИО. Возвращает обновлённого пользователя. */
+export function useUpdateProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { fullName: string }) =>
+      http<SessionUser>('/auth/me', { method: 'PATCH', body }),
+    onSuccess: (user) => qc.setQueryData(sessionKey, user),
+  });
+}
+
+/** Смена пароля. Остальные устройства выходят. */
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (body: { current: string; next: string }) =>
+      http<void>('/auth/password', { method: 'POST', body }),
+  });
+}
+
+/** Смена почты. Нужен текущий пароль. */
+export function useChangeEmail() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { email: string; current: string }) =>
+      http<void>('/auth/email', { method: 'POST', body }),
+    // Общая инвалидация после мутаций сессию не трогает — обновляем почту в меню сами
+    onSuccess: () => qc.invalidateQueries({ queryKey: sessionKey }),
+  });
+}
+
+/** Выйти на всех остальных устройствах. */
+export function useLogoutOthers() {
+  return useMutation({
+    mutationFn: () => http<void>('/auth/logout-others', { method: 'POST' }),
   });
 }

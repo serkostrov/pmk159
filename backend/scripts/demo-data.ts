@@ -5,6 +5,8 @@
  * Запуск (бэкенд на демо-базе уже поднят, пользователь создан `pnpm db:seed`):
  *   DEMO_API=http://localhost:3002 DEMO_EMAIL=demo@idmaster.local DEMO_PASSWORD=demo-password \
  *     pnpm --filter backend demo:fill
+ * Второй пользователь для показа ролей: user@idmaster.local; выданный пароль user-password
+ * скрипт сам меняет на user-password-2 (снимает обязательную смену пароля).
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -434,5 +436,26 @@ form.append('file', new Blob([new Uint8Array(template)]), 'АОСР (форма 
 form.append('name', 'АОСР по форме 344/пр');
 const tpl = await call('POST', '/templates', form);
 await call('PATCH', `/templates/${tpl.id}/default`);
+
+// ── Пользователи для показа профиля и ролей ────────────────────────────────
+const USER2_EMAIL = process.env.DEMO_USER2_EMAIL ?? 'user@idmaster.local';
+const USER2_PASSWORD = process.env.DEMO_USER2_PASSWORD ?? 'user-password';
+
+// Второй пользователь с ролью «пользователь»: видит всё, кроме управления пользователями.
+await call('POST', '/users', {
+  email: USER2_EMAIL,
+  fullName: 'Нигматуллина Рузалия Наилевна',
+  role: 'user',
+  password: USER2_PASSWORD,
+});
+
+// От имени второго пользователя: смена выданного пароля (снимает mustChangePassword),
+// вход и правка профиля дают записи в журнал
+await call('POST', '/auth/login', { email: USER2_EMAIL, password: USER2_PASSWORD });
+await call('POST', '/auth/password', { current: USER2_PASSWORD, next: 'user-password-2' });
+await call('PATCH', '/auth/me', { fullName: 'Нигматуллина Рузалия Наилевна' });
+
+// Вернуться под администратора — дальше журнал/страницы смотрит админ
+await call('POST', '/auth/login', { email: EMAIL, password: PASSWORD });
 
 console.warn('Демо-данные готовы');
