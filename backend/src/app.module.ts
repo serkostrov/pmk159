@@ -5,6 +5,7 @@ import { envSchema } from './common/config/env.js';
 import { FilesModule } from './common/files/files.service.js';
 import { PrismaModule } from './common/prisma/prisma.module.js';
 import { PrismaExceptionFilter } from './common/prisma/prisma-exception.filter.js';
+import { ActsModule } from './modules/acts/acts.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { ImportsModule } from './modules/imports/imports.module.js';
@@ -17,6 +18,7 @@ import { ImportsModule } from './modules/imports/imports.module.js';
     AuthModule,
     HealthModule,
     ImportsModule,
+    ActsModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: PrismaExceptionFilter }],
 })

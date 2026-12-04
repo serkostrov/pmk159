@@ -1,0 +1,141 @@
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import type { z } from 'zod';
+import {
+  type ActDto,
+  type ActsOverview,
+  actUpdateSchema,
+  idSchema,
+  materialLinkSchema,
+  placeRuleSchema,
+  spRuleSchema,
+  workLinkSchema,
+} from '../../contracts/index.js';
+import { ActsService } from './acts.service.js';
+import { RulesService } from './rules.service.js';
+
+@ApiTags('acts')
+@Controller('imports/:importId/acts')
+export class ActsController {
+  constructor(private readonly acts: ActsService) {}
+
+  @Get()
+  list(@Param('importId', { schema: idSchema }) importId: string): Promise<ActDto[]> {
+    return this.acts.list(importId);
+  }
+
+  /** Сводка: сколько готовых, сколько требуют схемы, какие материалы без работы. */
+  @Get('overview')
+  overview(@Param('importId', { schema: idSchema }) importId: string): Promise<ActsOverview> {
+    return this.acts.overview(importId);
+  }
+
+  /** Заново собрать акты по правилам (ручные правки этого импорта теряются). */
+  @Post('recreate')
+  recreate(@Param('importId', { schema: idSchema }) importId: string): Promise<ActDto[]> {
+    return this.acts.recreate(importId);
+  }
+
+  /** Ручная перепривязка материала: другой акт (actId) или «без акта» (null). */
+  @Patch('materials')
+  linkMaterial(
+    @Param('importId', { schema: idSchema }) importId: string,
+    @Body({ schema: materialLinkSchema }) body: z.output<typeof materialLinkSchema>,
+  ): Promise<ActDto[]> {
+    return this.acts.linkMaterial(importId, body.positionId, body.actId);
+  }
+}
+
+@ApiTags('acts')
+@Controller('acts')
+export class ActController {
+  constructor(private readonly acts: ActsService) {}
+
+  @Get()
+  all(): Promise<ActDto[]> {
+    return this.acts.all();
+  }
+
+  @Patch(':id')
+  update(
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: actUpdateSchema }) body: z.output<typeof actUpdateSchema>,
+  ): Promise<ActDto> {
+    return this.acts.update(id, body);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
+    await this.acts.remove(id);
+  }
+}
+
+/** Связи работ для п.7 — п.7 заполняется только по ним. */
+@ApiTags('acts')
+@Controller('work-links')
+export class WorkLinksController {
+  constructor(private readonly rules: RulesService) {}
+
+  @Get()
+  list() {
+    return this.rules.links();
+  }
+
+  @Post()
+  save(@Body({ schema: workLinkSchema }) body: z.output<typeof workLinkSchema>) {
+    return this.rules.saveLink(body);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
+    await this.rules.removeLink(id);
+  }
+}
+
+/** Места в родительном падеже для п.1. */
+@ApiTags('acts')
+@Controller('place-rules')
+export class PlaceRulesController {
+  constructor(private readonly rules: RulesService) {}
+
+  @Get()
+  list() {
+    return this.rules.places();
+  }
+
+  @Post()
+  save(@Body({ schema: placeRuleSchema }) body: z.output<typeof placeRuleSchema>) {
+    return this.rules.savePlace(body);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
+    await this.rules.removePlace(id);
+  }
+}
+
+/** СП и СНиП по сборнику ГЭСН для п.6. */
+@ApiTags('acts')
+@Controller('sp-rules')
+export class SpRulesController {
+  constructor(private readonly rules: RulesService) {}
+
+  @Get()
+  list() {
+    return this.rules.spRules();
+  }
+
+  @Post()
+  save(@Body({ schema: spRuleSchema }) body: z.output<typeof spRuleSchema>) {
+    return this.rules.saveSpRule(body);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
+    await this.rules.removeSpRule(id);
+  }
+}

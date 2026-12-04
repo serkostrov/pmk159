@@ -1,0 +1,93 @@
+/**
+ * Контракты актов АОСР (docs/PLAN.md, этап 2): схема API, типы для экрана актов.
+ */
+import { z } from 'zod';
+import { idSchema, optionalText } from './common.js';
+
+export const ACT_STATUSES = ['ready', 'no_quality_doc', 'needs_scheme'] as const;
+export type ActStatusDto = (typeof ACT_STATUSES)[number];
+
+export const ACT_STATUS_LABELS: Record<ActStatusDto, string> = {
+  ready: 'Готов',
+  no_quality_doc: 'Нет документа качества',
+  needs_scheme: 'Нужна схема',
+};
+
+export type ActMaterialDto = {
+  positionId: string;
+  name: string;
+  code: string;
+  unit: string;
+  qty: number | null;
+};
+
+export type ActSourceDto = {
+  positionId: string;
+  code: string;
+  qty: number | null;
+  cost: number | null;
+  kind: 'work' | 'correction' | 'material';
+};
+
+export type ActDto = {
+  id: string;
+  importId: string;
+  workPositionId: string;
+  number: string;
+  section: string | null;
+  subsection: string | null;
+  works: string;
+  materials: ActMaterialDto[];
+  scheme: string | null;
+  standards: string;
+  subsequent: string | null;
+  status: ActStatusDto;
+  notes: string[];
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Правка акта с экрана: любое поле — необязательно, меняется только присланное. */
+export const actUpdateSchema = z.object({
+  number: z.string().trim().min(1, 'Номер акта обязателен').max(20).optional(),
+  works: z.string().trim().min(1, 'Наименование работ обязательно').max(2000).optional(),
+  materials: z
+    .array(
+      z.object({
+        positionId: z.string().trim().min(1).max(100),
+        name: z.string().trim().min(1).max(2000),
+        code: z.string().trim().max(200).default(''),
+        unit: z.string().trim().max(50).default(''),
+        qty: z.number().finite().nullable().default(null),
+      }),
+    )
+    .max(500)
+    .optional(),
+  /** Подпись материала в акте — только текстом, позицию не теряем */
+  materialTexts: z.record(z.string().max(100), z.string().max(2000)).optional(),
+  scheme: optionalText(2000).optional(),
+  standards: z.string().trim().max(3000).optional(),
+  subsequent: optionalText(1000).optional(),
+  status: z.enum(ACT_STATUSES).optional(),
+  section: optionalText(500).optional(),
+  subsection: optionalText(500).optional(),
+});
+export type ActUpdate = z.infer<typeof actUpdateSchema>;
+
+/** Ручная перепривязка материала к другому акту или «без акта» (null). */
+export const materialLinkSchema = z.object({
+  positionId: z.string().trim().min(1).max(100),
+  actId: idSchema.nullable(),
+});
+export type MaterialLink = z.infer<typeof materialLinkSchema>;
+
+/** Сводка по актам импорта для экрана и проверок. */
+export type ActsOverview = {
+  importId: string;
+  total: number;
+  ready: number;
+  noQualityDoc: number;
+  needsScheme: number;
+  unlinkedMaterials: { positionId: string; code: string; name: string; reason: string }[];
+};

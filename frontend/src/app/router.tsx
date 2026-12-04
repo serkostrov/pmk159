@@ -16,6 +16,7 @@ const ImportsPage = page(() => import('@/pages/imports'), 'ImportsPage');
 const ImportNewPage = page(() => import('@/pages/import-new'), 'ImportNewPage');
 const ImportDetailsPage = page(() => import('@/pages/import-details'), 'ImportDetailsPage');
 const ProfilesPage = page(() => import('@/pages/profiles'), 'ProfilesPage');
+const RulesPage = page(() => import('@/pages/rules'), 'RulesPage');
 const ObjectsPage = page(() => import('@/pages/objects'), 'ObjectsPage');
 
 function Lazy({ children }: { children: ReactNode }) {
@@ -57,6 +58,14 @@ export const router = createBrowserRouter([
             element: (
               <Lazy>
                 <ImportDetailsPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'rules',
+            element: (
+              <Lazy>
+                <RulesPage />
               </Lazy>
             ),
           },

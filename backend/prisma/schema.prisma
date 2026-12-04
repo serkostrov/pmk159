@@ -82,6 +82,7 @@ model Import {
   profile   ImportProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
 
   positions ImportPosition[]
+  acts      Act[]
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
 
@@ -133,4 +134,69 @@ model ImportProfile {
 
   @@unique([fingerprint, sheetName])
   @@index([updatedAt])
+}
+
+/// Акт освидетельствования скрытых работ (этап 2). Собирается из позиций импорта,
+/// каждое поле правится вручную и сохраняется до нового импорта.
+model Act {
+  id        String @id @default(uuid()) @db.Uuid
+  importId  String @db.Uuid
+  import    Import @relation(fields: [importId], references: [id], onDelete: Cascade)
+  /// Работа, из которой собран акт, — ImportPosition.id (не номер строки файла)
+  workPositionId String
+  /// Номер акта строкой: бывают «4А». Фиксация после выгрузки — этап 3
+  number    String
+  /// Раздел и подраздел на момент создания — для фильтров реестра
+  section   String?
+  subsection String?
+  /// п.1 — наименование работ и объём, п.3 — материалы, п.4 — схема, п.6 — СП, п.7 — последующая
+  works    String
+  materials Json  @default("[]")
+  scheme   String?
+  standards String @default("")
+  subsequent String?
+  status   String @default("ready")
+  notes    String[] @default([])
+  /// Ручная перепривязка материалов: материал ← акт, к которому его отнесли вручную
+  manualMaterials Json @default("{}")
+  /// Порядок в реестре
+  order    Int  @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([importId, workPositionId])
+  @@index([importId, order])
+}
+
+/// Связь «работа → последующая работа» для п.7, правит ПТО.
+model WorkLink {
+  id     String   @id @default(uuid()) @db.Uuid
+  /// `code` — шифр расценки без сборника («09-08-001-01»), `name` — начало наименования
+  field  String   @default("name")
+  from   String
+  to     String
+  note   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([field, from])
+}
+
+/// Место для п.1 в родительном падеже: «Входные группы» → «входной группы».
+model PlaceRule {
+  id     String @id @default(uuid()) @db.Uuid
+  source String @unique
+  place  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Правило СП по сборнику ГЭСН для п.6.
+model SpRule {
+  id        String @id @default(uuid()) @db.Uuid
+  /// Две цифры сборника: «09», «46»
+  prefix    String @unique
+  standards String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

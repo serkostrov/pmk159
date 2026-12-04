@@ -48,6 +48,7 @@ const positionRow = (p: ImportedPositionDto) => ({
 });
 
 const toPositionDto = (p: ImportPosition): ImportedPositionDto => ({
+  id: p.id,
   row: p.row,
   kind: p.kind as ImportedPositionDto['kind'],
   seq: p.seq,

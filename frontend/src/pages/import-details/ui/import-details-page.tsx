@@ -1,7 +1,9 @@
-import type { ImportedPositionDto } from '@contracts';
+import type { ActDto, ImportedPositionDto } from '@contracts';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ImportKindBadge, useDeleteImport, useImport } from '@/entities/import';
+import { ActEditor } from '@/features/act-editor';
 import { apiUrl, download, errorMessage } from '@/shared/api/http';
 import { formatDate, formatDateTime, formatMoney, formatNumber, plural } from '@/shared/lib/format';
 import {
@@ -29,6 +31,8 @@ import {
 } from '@/shared/ui/icons';
 import { MessageScreen } from '@/shared/ui/message-screen';
 import { PageLoader } from '@/shared/ui/page-loader';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
+import { ActsList } from './acts-list';
 
 const KIND_LABEL: Record<ImportedPositionDto['kind'], string> = {
   work: 'Работа',
@@ -41,6 +45,7 @@ export function ImportDetailsPage() {
   const navigate = useNavigate();
   const detail = useImport(id);
   const remove = useDeleteImport();
+  const [editingAct, setEditingAct] = useState<ActDto | null>(null);
 
   if (!id) return <MessageScreen title="Импорт не найден" text="Откройте список импортов." />;
   if (detail.isPending) return <PageLoader />;
@@ -202,90 +207,107 @@ export function ImportDetailsPage() {
         </CardContent>
       </Card>
 
-      <div className="space-y-2">
-        <h2 className="text-lg font-semibold">Позиции</h2>
-        <DataList
-          rows={data.positions}
-          rowKey={(row) => String(row.row)}
-          pageSize={100}
-          empty={<p className="text-sm text-muted-foreground">Позиции не распознаны.</p>}
-          columns={[
-            {
-              key: 'name',
-              header: 'Наименование',
-              mobile: 'title',
-              cell: (row) => (
-                <div className="min-w-0">
-                  <div className="whitespace-normal">{row.name || '—'}</div>
-                  {row.code && (
-                    <div className="font-mono text-xs text-muted-foreground">{row.code}</div>
-                  )}
-                </div>
-              ),
-            },
-            {
-              key: 'kind',
-              header: 'Тип',
-              mobile: 'aside',
-              cell: (row) => (
-                <Badge
-                  variant={
-                    row.excluded
-                      ? 'destructive'
-                      : row.kind === 'material'
-                        ? 'secondary'
-                        : row.kind === 'correction'
-                          ? 'outline'
-                          : 'default'
-                  }
-                >
-                  {row.excluded ? 'Замена' : KIND_LABEL[row.kind]}
-                </Badge>
-              ),
-            },
-            {
-              key: 'section',
-              header: 'Раздел',
-              mobile: 'body',
-              cell: (row) => (
-                <span className="text-xs text-muted-foreground">
-                  {[row.section, row.subsection].filter(Boolean).join(' · ') || '—'}
-                </span>
-              ),
-            },
-            {
-              key: 'unit',
-              header: 'Ед.',
-              cell: (row) => row.unit || '—',
-            },
-            {
-              key: 'qty',
-              header: 'Кол-во',
-              cell: (row) => <span className="tabular-nums">{formatNumber(row.qty)}</span>,
-            },
-            {
-              key: 'price',
-              header: 'Цена',
-              cell: (row) => <span className="tabular-nums">{formatMoney(row.price)}</span>,
-            },
-            {
-              key: 'cost',
-              header: 'Стоимость',
-              cell: (row) => (
-                <span className="tabular-nums font-medium">{formatMoney(row.cost)}</span>
-              ),
-            },
-            {
-              key: 'row',
-              header: 'Стр.',
-              mobile: 'hidden',
-              cell: (row) => (
-                <span className="font-mono text-xs text-muted-foreground">{row.row + 1}</span>
-              ),
-            },
-          ]}
-        />
-      </div>
+      <Tabs defaultValue="acts">
+        <TabsList>
+          <TabsTrigger value="acts">Акты АОСР</TabsTrigger>
+          <TabsTrigger value="positions">Позиции</TabsTrigger>
+        </TabsList>
+        <TabsContent value="acts">
+          <ActsList importId={data.id} onAct={setEditingAct} />
+        </TabsContent>
+        <TabsContent value="positions">
+          <div className="space-y-2">
+            <h2 className="sr-only">Позиции</h2>
+            <DataList
+              rows={data.positions}
+              rowKey={(row) => String(row.row)}
+              pageSize={100}
+              empty={<p className="text-sm text-muted-foreground">Позиции не распознаны.</p>}
+              columns={[
+                {
+                  key: 'name',
+                  header: 'Наименование',
+                  mobile: 'title',
+                  cell: (row) => (
+                    <div className="min-w-0">
+                      <div className="whitespace-normal">{row.name || '—'}</div>
+                      {row.code && (
+                        <div className="font-mono text-xs text-muted-foreground">{row.code}</div>
+                      )}
+                    </div>
+                  ),
+                },
+                {
+                  key: 'kind',
+                  header: 'Тип',
+                  mobile: 'aside',
+                  cell: (row) => (
+                    <Badge
+                      variant={
+                        row.excluded
+                          ? 'destructive'
+                          : row.kind === 'material'
+                            ? 'secondary'
+                            : row.kind === 'correction'
+                              ? 'outline'
+                              : 'default'
+                      }
+                    >
+                      {row.excluded ? 'Замена' : KIND_LABEL[row.kind]}
+                    </Badge>
+                  ),
+                },
+                {
+                  key: 'section',
+                  header: 'Раздел',
+                  mobile: 'body',
+                  cell: (row) => (
+                    <span className="text-xs text-muted-foreground">
+                      {[row.section, row.subsection].filter(Boolean).join(' · ') || '—'}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'unit',
+                  header: 'Ед.',
+                  cell: (row) => row.unit || '—',
+                },
+                {
+                  key: 'qty',
+                  header: 'Кол-во',
+                  cell: (row) => <span className="tabular-nums">{formatNumber(row.qty)}</span>,
+                },
+                {
+                  key: 'price',
+                  header: 'Цена',
+                  cell: (row) => <span className="tabular-nums">{formatMoney(row.price)}</span>,
+                },
+                {
+                  key: 'cost',
+                  header: 'Стоимость',
+                  cell: (row) => (
+                    <span className="tabular-nums font-medium">{formatMoney(row.cost)}</span>
+                  ),
+                },
+                {
+                  key: 'row',
+                  header: 'Стр.',
+                  mobile: 'hidden',
+                  cell: (row) => (
+                    <span className="font-mono text-xs text-muted-foreground">{row.row + 1}</span>
+                  ),
+                },
+              ]}
+            />
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      <ActEditor
+        act={editingAct}
+        open={!!editingAct}
+        onOpenChange={(open) => !open && setEditingAct(null)}
+      />
     </div>
   );
 }

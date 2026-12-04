@@ -52,6 +52,8 @@ export const isPositionKind = (kind: RowKind): kind is PositionKind =>
 
 /** Позиция сметы / КС-2 после разбора. */
 export type Position = {
+  /** id позиции в базе — по нему акт привязывается к позиции, а не к номеру строки файла */
+  id?: string;
   /** Строка файла, с 0 */
   row: number;
   kind: PositionKind;

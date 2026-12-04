@@ -114,6 +114,8 @@ export type ImportChecksDto = {
 };
 
 export type ImportedPositionDto = {
+  /** id позиции в базе — по нему акт привязывается к позиции */
+  id?: string;
   row: number;
   kind: ImportPositionKind;
   seq: string | null;

@@ -17,6 +17,7 @@ type NavItem = { to: string; label: string; icon: IconComponent };
 
 const NAV: NavItem[] = [
   { to: '/', label: 'Импорты', icon: FileSpreadsheet },
+  { to: '/rules', label: 'Правила актов', icon: BookOpen },
   { to: '/profiles', label: 'Профили разметки', icon: BookOpen },
   { to: '/objects', label: 'Объекты', icon: Building2 },
 ];
