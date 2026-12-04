@@ -1,4 +1,13 @@
-import type { ActDto, ActsOverview, ActUpdate, MaterialLink } from '@contracts';
+import type {
+  ActCreate,
+  ActDto,
+  ActsDates,
+  ActsDatesResult,
+  ActsMerge,
+  ActsOverview,
+  ActUpdate,
+  MaterialLink,
+} from '@contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
 
@@ -27,6 +36,34 @@ export function useUpdateAct() {
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: ActUpdate }) =>
       http<ActDto>(`/acts/${id}`, { method: 'PATCH', body: patch }),
+  });
+}
+
+export function useCreateAct(importId: string) {
+  return useMutation({
+    mutationFn: (body: ActCreate) =>
+      http<ActDto>(`/imports/${importId}/acts`, { method: 'POST', body }),
+  });
+}
+
+export function useMergeActs(importId: string) {
+  return useMutation({
+    mutationFn: (body: ActsMerge) =>
+      http<ActDto[]>(`/imports/${importId}/acts/merge`, { method: 'POST', body }),
+  });
+}
+
+export function useRenumberActs(importId: string) {
+  return useMutation({
+    mutationFn: (start: number) =>
+      http<ActDto[]>(`/imports/${importId}/acts/renumber`, { method: 'POST', body: { start } }),
+  });
+}
+
+export function useAssignDates(importId: string) {
+  return useMutation({
+    mutationFn: (body: ActsDates) =>
+      http<ActsDatesResult>(`/imports/${importId}/acts/dates`, { method: 'POST', body }),
   });
 }
 

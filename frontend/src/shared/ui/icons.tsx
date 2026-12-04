@@ -48,6 +48,8 @@ export {
   ImageSquareIcon as ImagePlus,
   InfoIcon,
   KeyIcon as KeyRound,
+  ListNumbersIcon as ListNumbers,
+  LockSimpleIcon as Lock,
   MagnifyingGlassIcon as Search,
   MinusIcon as Minus,
   MonitorIcon as Monitor,

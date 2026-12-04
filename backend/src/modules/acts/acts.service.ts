@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -7,17 +8,28 @@ import {
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import {
   ACT_STATUSES,
+  type ActCreate,
   type ActDto,
   type ActMaterialDto,
   type ActStatusDto,
+  type ActsDates,
+  type ActsDatesResult,
+  type ActsMerge,
   type ActsOverview,
   type ActUpdate,
+  type ImportMetaDto,
 } from '../../contracts/index.js';
 import {
   type ActMaterial,
+  assignDates,
   buildActs,
   groupPositions,
+  maxDate,
+  mergeStandards,
+  minDate,
   type Position,
+  parseDateRu,
+  refersToWorks,
   type WorkAct,
 } from '../../core/index.js';
 import type { Act, ImportPosition } from '../../generated/prisma/client.js';
@@ -45,6 +57,11 @@ const toPosition = (p: ImportPosition): Position => ({
   excluded: p.excluded === 'negative' ? 'negative' : null,
 });
 
+/** Date из Postgres (@db.Date) → `YYYY-MM-DD` без сдвига часового пояса. */
+const isoDate = (value: Date | null) => (value ? value.toISOString().slice(0, 10) : null);
+const dbDate = (value: string | null | undefined) =>
+  value === null ? null : value ? new Date(`${value}T00:00:00.000Z`) : undefined;
+
 const statusOf = (value: string): ActStatusDto =>
   (ACT_STATUSES as readonly string[]).includes(value) ? (value as ActStatusDto) : 'ready';
 
@@ -62,6 +79,9 @@ const toDto = (row: Act): ActDto => ({
   subsequent: row.subsequent,
   status: statusOf(row.status),
   notes: row.notes,
+  numberLocked: row.numberLocked,
+  startDate: isoDate(row.startDate),
+  endDate: isoDate(row.endDate),
   order: row.order,
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
@@ -109,6 +129,13 @@ export class ActsService {
       where: { id: actId },
       data: {
         ...(patch.number !== undefined ? { number: patch.number } : {}),
+        ...(patch.numberLocked !== undefined
+          ? { numberLocked: patch.numberLocked }
+          : patch.number !== undefined && patch.number !== act.number
+            ? { numberLocked: true }
+            : {}),
+        ...(patch.startDate !== undefined ? { startDate: dbDate(patch.startDate) } : {}),
+        ...(patch.endDate !== undefined ? { endDate: dbDate(patch.endDate) } : {}),
         ...(patch.works !== undefined ? { works: patch.works } : {}),
         ...(patch.materials !== undefined
           ? { materials: patch.materials as ActMaterialDto[] }
@@ -130,6 +157,195 @@ export class ActsService {
       },
     });
     return toDto(row);
+  }
+
+  /** Ручной акт в реестре: без работы из сметы, заполняется в боковой панели. */
+  async create(importId: string, input: ActCreate): Promise<ActDto> {
+    await this.ensureImport(importId);
+    const last = await this.prisma.act.findFirst({
+      where: { importId },
+      orderBy: { order: 'desc' },
+      select: { order: true },
+    });
+    const number = input.number ?? (await this.nextNumber(importId));
+    const row = await this.prisma.act.create({
+      data: {
+        importId,
+        workPositionId: `manual-${randomUUID()}`,
+        number,
+        works: input.works || 'Новый акт',
+        section: input.section ?? null,
+        subsection: input.subsection ?? null,
+        materials: [],
+        standards: '',
+        status: 'ready',
+        notes: [],
+        manualMaterials: {},
+        order: (last?.order ?? -1) + 1,
+        startDate: input.startDate ? dbDate(input.startDate) : null,
+        endDate: input.endDate ? dbDate(input.endDate) : null,
+      },
+    });
+    return toDto(row);
+  }
+
+  /**
+   * Объединить акты: п.1 через запятую, материалы без дублей по позиции, даты от min до max.
+   * Ручные привязки материалов сохраняются; п.7 соседа до объединения пересчитывается на
+   * объединённый акт. Номера — только незафиксированные.
+   */
+  async merge(importId: string, body: ActsMerge): Promise<ActDto[]> {
+    await this.ensureImport(importId);
+    const ids = [...new Set(body.actIds)];
+    const acts = await this.prisma.act.findMany({
+      where: { importId, id: { in: ids } },
+      orderBy: { order: 'asc' },
+    });
+    if (acts.length !== ids.length || acts.length < 2) {
+      throw new BadRequestException('Для объединения нужны два акта из этого импорта');
+    }
+    const target = acts[0];
+    const removed = acts.slice(1).map((a) => a.id);
+    const mergedWorks = [...new Set(acts.map((a) => a.works).filter(Boolean))].join(', ');
+    const mergedMaterials = [
+      ...new Map(
+        acts.flatMap((a) => a.materials as ActMaterialDto[]).map((m) => [m.positionId, m]),
+      ).values(),
+    ];
+    const manual: ManualLinks = Object.assign(
+      {},
+      ...acts.map((a) => a.manualMaterials as ManualLinks),
+    );
+    for (const [positionId, actId] of Object.entries(manual)) {
+      if (actId && removed.includes(actId)) manual[positionId] = target.id;
+    }
+    const schemes = [...new Set(acts.map((a) => a.scheme).filter((s): s is string => !!s))];
+    const standards = [...new Set(acts.map((a) => a.standards).filter((s): s is string => !!s))];
+    const notes = [...new Set(acts.flatMap((a) => a.notes))];
+    const status = acts.some((a) => a.status === 'needs_scheme')
+      ? 'needs_scheme'
+      : acts.some((a) => a.status === 'no_quality_doc')
+        ? 'no_quality_doc'
+        : 'ready';
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.act.update({
+        where: { id: target.id },
+        data: {
+          works: mergedWorks,
+          materials: mergedMaterials,
+          manualMaterials: manual,
+          scheme: schemes.length ? schemes.join('; ') : null,
+          standards: mergeStandards(standards),
+          subsequent: acts.at(-1)?.subsequent ?? null,
+          status,
+          notes,
+          startDate: dbDate(minDate(acts.map((a) => isoDate(a.startDate)))),
+          endDate: dbDate(maxDate(acts.map((a) => isoDate(a.endDate)))),
+        },
+      });
+      await tx.act.deleteMany({ where: { id: { in: removed } } });
+
+      // Ручные привязки в остальных актах, которые указывали на удалённые акты
+      const rest = await tx.act.findMany({ where: { importId } });
+      for (const act of rest) {
+        const links = act.manualMaterials as ManualLinks;
+        let changed = false;
+        for (const [positionId, actId] of Object.entries(links)) {
+          if (actId && removed.includes(actId)) {
+            links[positionId] = target.id;
+            changed = true;
+          }
+        }
+        if (changed) {
+          await tx.act.update({ where: { id: act.id }, data: { manualMaterials: links } });
+        }
+      }
+
+      // п.7 других актов, ссылавшихся на одну из объединённых работ, — на общий акт.
+      // п.7 — название без объёма, п.1 — с объёмом: сравниваем через refersToWorks
+      for (const act of rest) {
+        if (act.id === target.id) continue;
+        if (acts.some((a) => refersToWorks(act.subsequent, a.works))) {
+          await tx.act.update({ where: { id: act.id }, data: { subsequent: mergedWorks } });
+        }
+      }
+    });
+
+    await this.renumber(importId);
+    return this.list(importId);
+  }
+
+  /** Перенумеровать только незафиксированные номера; зафиксированные не трогаем. */
+  async renumber(importId: string, start = 1): Promise<ActDto[]> {
+    await this.ensureImport(importId);
+    await this.sync(importId);
+    const acts = await this.prisma.act.findMany({
+      where: { importId },
+      orderBy: [{ order: 'asc' }, { number: 'asc' }],
+    });
+    const locked = new Set(acts.filter((a) => a.numberLocked).map((a) => a.number));
+    let next = start;
+    const updates: { id: string; number: string }[] = [];
+    for (const act of acts) {
+      if (act.numberLocked) continue;
+      while (locked.has(String(next))) next++;
+      if (act.number !== String(next)) updates.push({ id: act.id, number: String(next) });
+      next++;
+    }
+    if (updates.length) {
+      await this.prisma.$transaction(
+        updates.map((u) =>
+          this.prisma.act.update({ where: { id: u.id }, data: { number: u.number } }),
+        ),
+      );
+    }
+    return this.list(importId);
+  }
+
+  /**
+   * Расставить даты по порядку актов. Старт — из договора (этап 4, TODO(заказчик)),
+   * пока начало периода КС-2. За период КС-2 не выходим; праздники — встроенная таблица.
+   */
+  async assignDates(importId: string, body: ActsDates): Promise<ActsDatesResult> {
+    const imp = await this.prisma.import.findUnique({
+      where: { id: importId },
+      select: { meta: true },
+    });
+    if (!imp) throw new NotFoundException('Импорт не найден');
+    await this.sync(importId);
+    const meta = imp.meta as ImportMetaDto;
+    // TODO(заказчик): дата начала работ из карточки объекта (этап 4)
+    const periodFrom = parseDateRu(meta.periodFrom);
+    const periodTo = parseDateRu(meta.periodTo);
+    if (!periodFrom || !periodTo) {
+      throw new BadRequestException('В импорте нет периода КС-2 — расставить даты не от чего');
+    }
+    const from = body.startDate && body.startDate > periodFrom ? body.startDate : periodFrom;
+    if (from > periodTo) throw new BadRequestException('Начало периода позже его окончания');
+
+    const acts = await this.prisma.act.findMany({
+      where: { importId },
+      orderBy: [{ order: 'asc' }, { number: 'asc' }],
+    });
+    const result = assignDates(acts.length, from, periodTo, body.mode, body.perDay);
+    // Акты, которым не хватило рабочих дней, остаются без даты — старые даты не оставляем,
+    // иначе в реестре смешаются даты двух расстановок
+    const updates = acts.map((act, index) => {
+      const date = result.dates[index] ? dbDate(result.dates[index]) : null;
+      return this.prisma.act.update({
+        where: { id: act.id },
+        data: { startDate: date, endDate: date },
+      });
+    });
+    if (updates.length) await this.prisma.$transaction(updates);
+    return {
+      assigned: result.assigned,
+      unassigned: result.unassigned,
+      periodFrom,
+      periodTo,
+      dates: result.used,
+    };
   }
 
   /**
@@ -232,7 +448,11 @@ export class ActsService {
   }
 
   async remove(actId: string): Promise<void> {
+    const act = await this.prisma.act.findUnique({ where: { id: actId } });
+    if (!act) throw new NotFoundException('Акт не найден');
     await this.prisma.act.delete({ where: { id: actId } });
+    // После удаления номера незафиксированных актов идут подряд
+    await this.renumber(act.importId);
   }
 
   private async ensureImport(importId: string) {
@@ -257,24 +477,41 @@ export class ActsService {
    * открытии списка.
    */
   private async sync(importId: string) {
-    const exists = await this.prisma.act.findFirst({ where: { importId }, select: { id: true } });
-    if (exists) return;
+    const imp = await this.prisma.import.findUnique({
+      where: { id: importId },
+      select: { actsBuiltAt: true },
+    });
+    if (!imp || imp.actsBuiltAt) return;
     const [positions, ruleSet] = await Promise.all([
       this.positions(importId),
       this.rules.ruleSet(),
     ]);
     const { acts } = buildActs(positions, { rules: ruleSet });
-    if (!acts.length) return;
     // createMany — одним запросом; при гонке двух первых открытий уникальный индекс
     // (importId, workPositionId) не даст задвоить акты
-    await this.prisma.act.createMany({
-      data: acts.map((act, index) => this.rowData(importId, act, index)),
-      skipDuplicates: true,
-    });
+    await this.prisma.$transaction([
+      this.prisma.act.createMany({
+        data: acts.map((act, index) => this.rowData(importId, act, index)),
+        skipDuplicates: true,
+      }),
+      this.prisma.import.update({ where: { id: importId }, data: { actsBuiltAt: new Date() } }),
+    ]);
   }
 
   private async reset(importId: string) {
-    await this.prisma.act.deleteMany({ where: { importId } });
+    await this.prisma.$transaction([
+      this.prisma.act.deleteMany({ where: { importId } }),
+      this.prisma.import.update({ where: { id: importId }, data: { actsBuiltAt: null } }),
+    ]);
+  }
+
+  /** Свободный целый номер; зафиксированные и занятые пропускаем. */
+  private async nextNumber(importId: string): Promise<string> {
+    const rows = await this.prisma.act.findMany({ where: { importId }, select: { number: true } });
+    const used = new Set(rows.map((r) => r.number));
+    let n = 1;
+    while (used.has(String(n))) n++;
+    return String(n);
   }
 
   private rowData(importId: string, act: WorkAct, order: number) {

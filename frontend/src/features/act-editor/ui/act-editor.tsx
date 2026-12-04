@@ -1,10 +1,23 @@
 import type { ActDto, ActMaterialDto, ActUpdate } from '@contracts';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { useUpdateAct } from '@/entities/act';
+import { ActStatusBadge, useDeleteAct, useUpdateAct } from '@/entities/act';
 import { errorMessage } from '@/shared/api/http';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/shared/ui/alert-dialog';
 import { Button } from '@/shared/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
+import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
+import { Checkbox } from '@/shared/ui/checkbox';
+import { Trash2, X } from '@/shared/ui/icons';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { SimpleSelect } from '@/shared/ui/simple-select';
@@ -12,28 +25,37 @@ import { Textarea } from '@/shared/ui/textarea';
 
 type Props = {
   act: ActDto | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
+  onDeleted?: () => void;
 };
 
-/** Редактор акта: каждое поле правится вручную и сохраняется до нового импорта. */
-export function ActEditor({ act, open, onOpenChange }: Props) {
+/**
+ * Боковая панель акта (frontend/AGENTS.md: подробная карточка — панель на странице,
+ * не окно). Каждое поле правится и сохраняется до нового импорта или «Пересобрать».
+ */
+export function ActEditor({ act, onClose, onDeleted }: Props) {
   const update = useUpdateAct();
+  const remove = useDeleteAct();
   const [form, setForm] = useState<ActUpdate>({});
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: форма сбрасывается при открытии акта
+  // Форма заново заполняется при смене акта и при его изменении на сервере (объединение,
+  // перенумерация, даты): иначе «Сохранить» затёр бы новые данные старыми из формы.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: зависим только от версии акта
   useEffect(() => {
     if (!act) return;
     setForm({
       number: act.number,
+      numberLocked: act.numberLocked,
       works: act.works,
       materials: act.materials,
       scheme: act.scheme,
       standards: act.standards,
       subsequent: act.subsequent,
       status: act.status,
+      startDate: act.startDate,
+      endDate: act.endDate,
     });
-  }, [act?.id, open]);
+  }, [act?.id, act?.updatedAt]);
 
   if (!act) return null;
 
@@ -52,153 +74,204 @@ export function ActEditor({ act, open, onOpenChange }: Props) {
     }));
 
   const dropMaterial = (positionId: string) =>
-    setForm((f) => ({
-      ...f,
-      materials: materials.filter((m) => m.positionId !== positionId),
-    }));
+    setForm((f) => ({ ...f, materials: materials.filter((m) => m.positionId !== positionId) }));
 
   const save = () => {
     update.mutate(
       { id: act.id, patch: form },
       {
-        onSuccess: () => {
-          onOpenChange(false);
-          toast.success(`Акт №${form.number ?? act.number} сохранён`);
-        },
+        onSuccess: () => toast.success(`Акт №${form.number ?? act.number} сохранён`),
         onError: (error) => toast.error(errorMessage(error)),
       },
     );
   };
 
+  const deleteAct = () => {
+    remove.mutate(act.id, {
+      onSuccess: () => {
+        toast.success(`Акт №${act.number} удалён`);
+        onDeleted?.();
+      },
+      onError: (error) => toast.error(errorMessage(error)),
+    });
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg" className="max-h-[88dvh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Акт №{act.number}</DialogTitle>
-        </DialogHeader>
-        <div className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-[120px_1fr_180px]">
-            <div className="space-y-1.5">
-              <Label htmlFor="act-number">Номер</Label>
-              <Input
-                id="act-number"
-                value={form.number ?? ''}
-                maxLength={20}
-                onChange={(e) => setForm((f) => ({ ...f, number: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="act-section">Раздел / подраздел</Label>
-              <Input
-                id="act-section"
-                readOnly
-                value={[act.section, act.subsection].filter(Boolean).join(' · ') || '—'}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Статус</Label>
-              <SimpleSelect
-                value={form.status ?? act.status}
-                onChange={(v) =>
-                  setForm((f) => ({
-                    ...f,
-                    status: (v as ActUpdate['status']) ?? act.status,
-                  }))
-                }
-                options={[
-                  { value: 'ready', label: 'Готов' },
-                  { value: 'no_quality_doc', label: 'Нет документа качества' },
-                  { value: 'needs_scheme', label: 'Нужна исполнительная схема' },
-                ]}
-                aria-label="Статус акта"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="act-works">п.1 — наименование работ и объём</Label>
-            <Textarea
-              id="act-works"
-              value={text('works')}
-              onChange={(e) => setText('works', e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label>п.3 — применённые материалы</Label>
-            {materials.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Материалов нет — в акт пойдёт «не применялись».
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {materials.map((m) => (
-                  <li key={m.positionId} className="flex items-start gap-2">
-                    <Textarea
-                      value={m.name}
-                      onChange={(e) => setMaterial(m.positionId, e.target.value)}
-                      className="min-h-0"
-                      aria-label="Материал"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      title="Убрать материал из акта"
-                      onClick={() => dropMaterial(m.positionId)}
-                    >
-                      ✕
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="text-xs text-muted-foreground">
-              Убрать материал можно и здесь, но перепривязка к другому акту — на карточке материала
-              в списке позиций.
-            </p>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="act-scheme">п.4 — исполнительная схема</Label>
-            <Input
-              id="act-scheme"
-              value={text('scheme')}
-              placeholder="Схема не требуется — оставьте пустым"
-              onChange={(e) => setText('scheme', e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="act-standards">п.6 — СП и СНиП</Label>
-            <Textarea
-              id="act-standards"
-              value={text('standards')}
-              onChange={(e) => setText('standards', e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="act-subsequent">п.7 — разрешается производство последующих работ</Label>
-            <Input
-              id="act-subsequent"
-              value={text('subsequent')}
-              placeholder="Пусто — работы не связаны"
-              onChange={(e) => setText('subsequent', e.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              Заполняется только для связанных работ; список связей — в «Правилах актов».
-            </p>
+    <Card className="flex max-h-[calc(100dvh-2rem)] flex-col lg:sticky lg:top-0">
+      <CardHeader className="flex-row items-start justify-between gap-2 border-b pb-3">
+        <div className="min-w-0">
+          <CardTitle className="text-base">Акт №{act.number}</CardTitle>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            <ActStatusBadge status={act.status} />
+            <span>
+              {[act.section, act.subsection].filter(Boolean).join(' · ') || 'без раздела'}
+            </span>
           </div>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Отмена
-          </Button>
-          <Button onClick={save} disabled={update.isPending}>
-            {update.isPending ? 'Сохраняем…' : 'Сохранить'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Закрыть панель">
+          <X />
+        </Button>
+      </CardHeader>
+      <CardContent className="min-h-0 flex-1 space-y-3 overflow-y-auto pt-3">
+        <div className="grid grid-cols-[110px_1fr] gap-2">
+          <div className="space-y-1">
+            <Label htmlFor="act-number">Номер</Label>
+            <Input
+              id="act-number"
+              value={form.number ?? ''}
+              maxLength={20}
+              onChange={(e) => setForm((f) => ({ ...f, number: e.target.value }))}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label>Статус</Label>
+            <SimpleSelect
+              value={form.status ?? act.status}
+              onChange={(v) =>
+                setForm((f) => ({ ...f, status: (v as ActUpdate['status']) ?? act.status }))
+              }
+              options={[
+                { value: 'ready', label: 'Готов' },
+                { value: 'no_quality_doc', label: 'Нет документа качества' },
+                { value: 'needs_scheme', label: 'Нужна исполнительная схема' },
+              ]}
+              aria-label="Статус акта"
+            />
+          </div>
+        </div>
+
+        <label
+          htmlFor="act-number-locked"
+          className="flex items-center gap-2 text-xs text-muted-foreground"
+        >
+          <Checkbox
+            id="act-number-locked"
+            checked={Boolean(form.numberLocked)}
+            onCheckedChange={(checked) =>
+              setForm((f) => ({ ...f, numberLocked: checked === true }))
+            }
+          />
+          Номер зафиксирован — перенумерация его не трогает
+        </label>
+
+        <div className="space-y-1">
+          <Label htmlFor="act-works">п.1 — работы и объём</Label>
+          <Textarea
+            id="act-works"
+            value={text('works')}
+            onChange={(e) => setText('works', e.target.value)}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <Label htmlFor="act-start">Начало работ</Label>
+            <Input
+              id="act-start"
+              type="date"
+              value={form.startDate ?? ''}
+              onChange={(e) => setForm((f) => ({ ...f, startDate: e.target.value || null }))}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="act-end">Окончание работ</Label>
+            <Input
+              id="act-end"
+              type="date"
+              value={form.endDate ?? ''}
+              onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value || null }))}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label>п.3 — материалы</Label>
+          {materials.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Материалов нет — «не применялись».</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {materials.map((m) => (
+                <li key={m.positionId} className="flex items-start gap-1">
+                  <Textarea
+                    value={m.name}
+                    onChange={(e) => setMaterial(m.positionId, e.target.value)}
+                    className="min-h-0 text-xs"
+                    aria-label="Материал"
+                  />
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    title="Убрать материал из акта"
+                    onClick={() => dropMaterial(m.positionId)}
+                  >
+                    <X />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-[11px] text-muted-foreground">
+            Перепривязка к другому акту — на карточке материала под списком актов.
+          </p>
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor="act-scheme">п.4 — исполнительная схема</Label>
+          <Input
+            id="act-scheme"
+            value={text('scheme')}
+            placeholder="Пусто — схема не требуется"
+            onChange={(e) => setText('scheme', e.target.value)}
+          />
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor="act-standards">п.6 — СП и СНиП</Label>
+          <Textarea
+            id="act-standards"
+            value={text('standards')}
+            className="min-h-16"
+            onChange={(e) => setText('standards', e.target.value)}
+          />
+        </div>
+
+        <div className="space-y-1">
+          <Label htmlFor="act-subsequent">п.7 — последующие работы</Label>
+          <Input
+            id="act-subsequent"
+            value={text('subsequent')}
+            placeholder="Пусто — работы не связаны"
+            onChange={(e) => setText('subsequent', e.target.value)}
+          />
+        </div>
+      </CardContent>
+      <div className="flex items-center gap-2 border-t p-3">
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="destructive" size="sm" disabled={remove.isPending}>
+              <Trash2 />
+              Удалить
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Удалить акт №{act.number}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Незафиксированные номера после удаления сомкнутся. Действие необратимо.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Отмена</AlertDialogCancel>
+              <AlertDialogAction variant="danger" onClick={deleteAct}>
+                Удалить
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+        <Button className="ml-auto" onClick={save} disabled={update.isPending}>
+          {update.isPending ? 'Сохраняем…' : 'Сохранить'}
+        </Button>
+      </div>
+    </Card>
   );
 }

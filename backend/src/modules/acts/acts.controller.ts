@@ -3,7 +3,12 @@ import { ApiTags } from '@nestjs/swagger';
 import type { z } from 'zod';
 import {
   type ActDto,
+  type ActsDatesResult,
   type ActsOverview,
+  actCreateSchema,
+  actsDatesSchema,
+  actsMergeSchema,
+  actsRenumberSchema,
   actUpdateSchema,
   idSchema,
   materialLinkSchema,
@@ -22,6 +27,42 @@ export class ActsController {
   @Get()
   list(@Param('importId', { schema: idSchema }) importId: string): Promise<ActDto[]> {
     return this.acts.list(importId);
+  }
+
+  /** Ручной акт в реестре. */
+  @Post()
+  create(
+    @Param('importId', { schema: idSchema }) importId: string,
+    @Body({ schema: actCreateSchema }) body: z.output<typeof actCreateSchema>,
+  ): Promise<ActDto> {
+    return this.acts.create(importId, body);
+  }
+
+  /** Объединить акты: п.1 через запятую, материалы без дублей, даты min–max. */
+  @Post('merge')
+  merge(
+    @Param('importId', { schema: idSchema }) importId: string,
+    @Body({ schema: actsMergeSchema }) body: z.output<typeof actsMergeSchema>,
+  ): Promise<ActDto[]> {
+    return this.acts.merge(importId, body);
+  }
+
+  /** Перенумеровать незафиксированные номера. */
+  @Post('renumber')
+  renumber(
+    @Param('importId', { schema: idSchema }) importId: string,
+    @Body({ schema: actsRenumberSchema }) body: z.output<typeof actsRenumberSchema>,
+  ): Promise<ActDto[]> {
+    return this.acts.renumber(importId, body.start);
+  }
+
+  /** Расставить даты по рабочим дням периода КС-2. */
+  @Post('dates')
+  dates(
+    @Param('importId', { schema: idSchema }) importId: string,
+    @Body({ schema: actsDatesSchema }) body: z.output<typeof actsDatesSchema>,
+  ): Promise<ActsDatesResult> {
+    return this.acts.assignDates(importId, body);
   }
 
   /** Сводка: сколько готовых, сколько требуют схемы, какие материалы без работы. */

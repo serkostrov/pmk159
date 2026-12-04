@@ -1,9 +1,8 @@
-import type { ActDto, ImportedPositionDto } from '@contracts';
-import { useState } from 'react';
+import type { ImportedPositionDto } from '@contracts';
+import { parseDateRu } from '@core';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { ImportKindBadge, useDeleteImport, useImport } from '@/entities/import';
-import { ActEditor } from '@/features/act-editor';
 import { apiUrl, download, errorMessage } from '@/shared/api/http';
 import { formatDate, formatDateTime, formatMoney, formatNumber, plural } from '@/shared/lib/format';
 import {
@@ -45,7 +44,6 @@ export function ImportDetailsPage() {
   const navigate = useNavigate();
   const detail = useImport(id);
   const remove = useDeleteImport();
-  const [editingAct, setEditingAct] = useState<ActDto | null>(null);
 
   if (!id) return <MessageScreen title="Импорт не найден" text="Откройте список импортов." />;
   if (detail.isPending) return <PageLoader />;
@@ -213,7 +211,11 @@ export function ImportDetailsPage() {
           <TabsTrigger value="positions">Позиции</TabsTrigger>
         </TabsList>
         <TabsContent value="acts">
-          <ActsList importId={data.id} onAct={setEditingAct} />
+          <ActsList
+            importId={data.id}
+            periodFrom={parseDateRu(data.meta.periodFrom)}
+            periodTo={parseDateRu(data.meta.periodTo)}
+          />
         </TabsContent>
         <TabsContent value="positions">
           <div className="space-y-2">
@@ -302,12 +304,6 @@ export function ImportDetailsPage() {
           </div>
         </TabsContent>
       </Tabs>
-
-      <ActEditor
-        act={editingAct}
-        open={!!editingAct}
-        onOpenChange={(open) => !open && setEditingAct(null)}
-      />
     </div>
   );
 }

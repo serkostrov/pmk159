@@ -7,6 +7,7 @@ export * from './acts.js';
 export * from './analyze.js';
 export * from './autofill-compare.js';
 export * from './columns.js';
+export * from './dates.js';
 export * from './grid.js';
 export * from './header.js';
 export * from './profile.js';

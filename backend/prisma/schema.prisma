@@ -78,6 +78,10 @@ model Import {
   totalLabel     String?
   totalValue     Float?
 
+  /// Когда акты собраны в первый раз. Пусто — соберутся при первом открытии; удаление всех
+  /// актов вручную их не пересобирает (только «Пересобрать акты»)
+  actsBuiltAt DateTime?
+
   profileId String?       @db.Uuid
   profile   ImportProfile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
 
@@ -144,8 +148,10 @@ model Act {
   import    Import @relation(fields: [importId], references: [id], onDelete: Cascade)
   /// Работа, из которой собран акт, — ImportPosition.id (не номер строки файла)
   workPositionId String
-  /// Номер акта строкой: бывают «4А». Фиксация после выгрузки — этап 3
-  number    String
+  /// Номер акта строкой: бывают «4А». Зафиксированный номер не меняется при перенумерации
+  number       String
+  /// Номер уже ушёл заказчику — перестановка его не трогает
+  numberLocked Boolean @default(false)
   /// Раздел и подраздел на момент создания — для фильтров реестра
   section   String?
   subsection String?
@@ -157,6 +163,9 @@ model Act {
   subsequent String?
   status   String @default("ready")
   notes    String[] @default([])
+  /// Даты акта: начало и окончание работ; «расставить даты» не выходит за период КС-2
+  startDate DateTime? @db.Date
+  endDate   DateTime? @db.Date
   /// Ручная перепривязка материалов: материал ← акт, к которому его отнесли вручную
   manualMaterials Json @default("{}")
   /// Порядок в реестре

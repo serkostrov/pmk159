@@ -17,3 +17,35 @@ export function numberedWorks(seq: string | null | undefined, works: string): st
 
 /** Сравнение текстов без учёта регистра и лишних пробелов. */
 export const sameText = (a: string, b: string) => norm(a) === norm(b);
+
+/**
+ * п.7 ссылается на акт: текст п.7 — название работы без объёма («планировка участка»), а п.1
+ * акта — название, место и объём («планировка участка, 120м2»). Поэтому сравниваем начало.
+ */
+export function refersToWorks(subsequent: string | null | undefined, works: string): boolean {
+  const ref = norm(subsequent ?? '').replace(/[.,;]+$/, '');
+  if (!ref) return false;
+  const target = norm(works);
+  return target === ref || target.startsWith(`${ref},`) || target.startsWith(`${ref} `);
+}
+
+/**
+ * п.6 объединённого акта: документы всех актов без повторов. «СП 12-135-2003 …» есть
+ * почти в каждом акте — в общем тексте он должен быть один раз.
+ */
+export function mergeStandards(list: (string | null | undefined)[]): string {
+  const docs: string[] = [];
+  const seen = new Set<string>();
+  for (const text of list) {
+    // Документы разделены запятой или «;» перед следующим «СП / СНиП / ГОСТ»
+    for (const part of (text ?? '').split(/[,;]\s*(?=(?:СП|СНиП|ГОСТ|ВСН|РД)\s)/)) {
+      const doc = part.trim();
+      const key = norm(doc).replace(/["«»]/g, '');
+      if (doc && !seen.has(key)) {
+        seen.add(key);
+        docs.push(doc);
+      }
+    }
+  }
+  return docs.join(', ');
+}

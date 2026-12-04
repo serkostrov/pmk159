@@ -43,6 +43,11 @@ export type ActDto = {
   subsequent: string | null;
   status: ActStatusDto;
   notes: string[];
+  /** Номер зафиксирован: перенумерация после удаления/объединения его не трогает */
+  numberLocked: boolean;
+  /** Даты акта в ISO `YYYY-MM-DD`; null — не расставлены */
+  startDate: string | null;
+  endDate: string | null;
   order: number;
   createdAt: string;
   updatedAt: string;
@@ -51,6 +56,9 @@ export type ActDto = {
 /** Правка акта с экрана: любое поле — необязательно, меняется только присланное. */
 export const actUpdateSchema = z.object({
   number: z.string().trim().min(1, 'Номер акта обязателен').max(20).optional(),
+  numberLocked: z.boolean().optional(),
+  startDate: z.iso.date().nullable().optional(),
+  endDate: z.iso.date().nullable().optional(),
   works: z.string().trim().min(1, 'Наименование работ обязательно').max(2000).optional(),
   materials: z
     .array(
@@ -74,6 +82,53 @@ export const actUpdateSchema = z.object({
   subsection: optionalText(500).optional(),
 });
 export type ActUpdate = z.infer<typeof actUpdateSchema>;
+
+/** Ручное добавление акта в реестр. */
+export const actCreateSchema = z.object({
+  works: z.string().trim().min(1, 'Введите наименование работ').max(2000).default('Новый акт'),
+  section: optionalText(500),
+  subsection: optionalText(500),
+  number: z.string().trim().max(20).optional(),
+  startDate: z.iso.date().optional(),
+  endDate: z.iso.date().optional(),
+});
+export type ActCreate = z.infer<typeof actCreateSchema>;
+
+/** Объединение актов: минимум два из одного импорта. */
+export const actsMergeSchema = z.object({
+  actIds: z.array(idSchema).min(2, 'Выберите хотя бы два акта').max(200),
+});
+export type ActsMerge = z.infer<typeof actsMergeSchema>;
+
+/** Перенумерация: зафиксированные номера остаются, остальные получают номера по порядку. */
+export const actsRenumberSchema = z.object({
+  start: z.number().int().min(1).max(100000).default(1),
+});
+export type ActsRenumber = z.infer<typeof actsRenumberSchema>;
+
+export const DATE_MODES = ['mon-fri', 'mon-sat', 'all'] as const;
+export type DateMode = (typeof DATE_MODES)[number];
+export const DATE_MODE_LABELS: Record<DateMode, string> = {
+  'mon-fri': 'Пн–Пт',
+  'mon-sat': 'Пн–Сб',
+  all: 'Все дни',
+};
+
+/** Расстановка дат: старт — из договора (этап 4) или начала периода КС-2. */
+export const actsDatesSchema = z.object({
+  mode: z.enum(DATE_MODES).default('mon-fri'),
+  perDay: z.number().int().min(1).max(20).default(1),
+  startDate: z.iso.date().optional(),
+});
+export type ActsDates = z.infer<typeof actsDatesSchema>;
+
+export type ActsDatesResult = {
+  assigned: number;
+  unassigned: number;
+  periodFrom: string | null;
+  periodTo: string | null;
+  dates: string[];
+};
 
 /** Ручная перепривязка материала к другому акту или «без акта» (null). */
 export const materialLinkSchema = z.object({
