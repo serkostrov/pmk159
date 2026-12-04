@@ -13,6 +13,7 @@ export * from './grid.js';
 export * from './header.js';
 export * from './profile.js';
 export * from './quality.js';
+export * from './reference.js';
 export * from './representatives.js';
 export * from './requisites.js';
 export * from './roles.js';

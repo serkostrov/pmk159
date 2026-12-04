@@ -12,6 +12,7 @@ import { ExportModule } from './modules/export/export.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { ImportsModule } from './modules/imports/imports.module.js';
 import { QualityModule } from './modules/quality/quality.module.js';
+import { ReferenceModule } from './modules/reference/reference.module.js';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { QualityModule } from './modules/quality/quality.module.js';
     DirectoryModule,
     ExportModule,
     QualityModule,
+    ReferenceModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: PrismaExceptionFilter }],
 })

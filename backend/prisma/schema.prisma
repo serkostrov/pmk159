@@ -378,3 +378,18 @@ model QualityDocument {
 
   @@index([name])
 }
+
+/// База «Трансмет»: эталонные названия работ по кварталам. Только п.1.
+model ReferenceWork {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// Квартал: «2025-Q3», «2025-3» — как в файле заказчика
+  quarter   String
+  code      String
+  name      String
+  unit      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([quarter])
+  @@index([code])
+}

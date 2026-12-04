@@ -18,5 +18,6 @@ import { RulesService } from './rules.service.js';
     SpRulesController,
   ],
   providers: [ActsService, RulesService],
+  exports: [ActsService],
 })
 export class ActsModule {}

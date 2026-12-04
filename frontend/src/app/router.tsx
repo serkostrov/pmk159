@@ -26,6 +26,8 @@ const OrganizationsImportPage = page(
 );
 const RepresentativesPage = page(() => import('@/pages/representatives'), 'RepresentativesPage');
 const QualityPage = page(() => import('@/pages/quality'), 'QualityPage');
+const ReferencePage = page(() => import('@/pages/reference'), 'ReferencePage');
+const ReferenceImportPage = page(() => import('@/pages/reference'), 'ReferenceImportPage');
 
 function Lazy({ children }: { children: ReactNode }) {
   return <Suspense fallback={<PageLoader />}>{children}</Suspense>;
@@ -114,6 +116,22 @@ export const router = createBrowserRouter([
             element: (
               <Lazy>
                 <OrganizationsImportPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'reference',
+            element: (
+              <Lazy>
+                <ReferencePage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'reference/import',
+            element: (
+              <Lazy>
+                <ReferenceImportPage />
               </Lazy>
             ),
           },

@@ -2,6 +2,7 @@ import type { ActDto, ActMaterialDto, ActUpdate } from '@contracts';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { ActStatusBadge, useDeleteAct, useUpdateAct } from '@/entities/act';
+import { useReferenceSuggestions } from '@/entities/reference';
 import { ActPreviewDialog } from '@/features/act-export';
 import { errorMessage } from '@/shared/api/http';
 import { formatDateTime } from '@/shared/lib/format';
@@ -42,6 +43,12 @@ export function ActEditor({ importId, act, onClose, onDeleted }: Props) {
   const remove = useDeleteAct();
   const [form, setForm] = useState<ActUpdate>({});
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [referenceId, setReferenceId] = useState<string | null>(null);
+  const referenceData = useReferenceSuggestions(importId);
+  const suggestion = referenceData.data?.suggestions.find((item) => item.actId === act?.id);
+  const reference =
+    suggestion?.candidates.find((candidate) => candidate.id === referenceId) ??
+    suggestion?.candidates[0];
 
   // Форма заново заполняется при смене акта и при его изменении на сервере (объединение,
   // перенумерация, даты): иначе «Сохранить» затёр бы новые данные старыми из формы.
@@ -153,6 +160,37 @@ export function ActEditor({ importId, act, onClose, onDeleted }: Props) {
                 <li key={warning}>{warning}</li>
               ))}
             </ul>
+          </div>
+        )}
+        {suggestion && reference && !act.exportedAt && (
+          <div className="rounded-lg border border-sky-500/40 bg-sky-50/50 p-2.5 text-xs dark:bg-sky-950/10">
+            <div className="mb-1 font-medium text-sky-700 dark:text-sky-400">
+              Трансмет: эталонное название для п.1
+            </div>
+            {suggestion.candidates.length > 1 && (
+              <div className="mb-2">
+                <SimpleSelect
+                  value={reference.id}
+                  onChange={setReferenceId}
+                  options={suggestion.candidates.map((candidate) => ({
+                    value: candidate.id,
+                    label: candidate.name,
+                  }))}
+                  aria-label="Эталонное название"
+                />
+              </div>
+            )}
+            <div className="mb-2">{reference.name}</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setForm((prev) => ({ ...prev, works: reference.suggestedWorks }))}
+              >
+                Подставить в п.1
+              </Button>
+              <span className="text-muted-foreground">Проверьте и сохраните акт</span>
+            </div>
           </div>
         )}
         <div className="grid grid-cols-[110px_1fr] gap-2">

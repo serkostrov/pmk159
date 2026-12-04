@@ -25,6 +25,7 @@ const NAV: NavItem[] = [
   { to: '/organizations', label: 'Организации', icon: Building2 },
   { to: '/representatives', label: 'Представители', icon: Users },
   { to: '/quality', label: 'Документы качества', icon: FileText },
+  { to: '/reference', label: 'Трансмет', icon: BookOpen },
 ];
 
 /**
