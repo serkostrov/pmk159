@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useId, useRef, useState } from 'react';
 import { cn } from '@/shared/lib/utils';
 import { Input } from '@/shared/ui/input';
 import { Textarea } from '@/shared/ui/textarea';
@@ -18,6 +18,8 @@ type Props<T> = {
   className?: string;
   'aria-invalid'?: boolean;
   inputMode?: 'numeric' | 'text';
+  /** Однострочное поле: фокус из кода (кнопка поиска) заодно открывает список */
+  inputRef?: Ref<HTMLInputElement>;
 };
 
 /**
@@ -36,6 +38,7 @@ export function Autocomplete<T>({
   multiline,
   className,
   inputMode,
+  inputRef,
   ...rest
 }: Props<T>) {
   const listId = useId();
@@ -102,6 +105,7 @@ export function Autocomplete<T>({
       ) : (
         <Input
           {...common}
+          ref={inputRef}
           inputMode={inputMode}
           onChange={(e) => {
             onChange(e.target.value);

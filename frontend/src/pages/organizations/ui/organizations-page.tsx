@@ -10,7 +10,7 @@ import {
   useOrganizationsPage,
   useUpdateOrganization,
 } from '@/entities/organization';
-import { AddressInput, InnLookupButton, PartyNameInput } from '@/features/suggest';
+import { AddressInput, LookupByIdButton, PartyNameInput } from '@/features/suggest';
 import { errorMessage } from '@/shared/api/http';
 import { formatDateTime } from '@/shared/lib/format';
 import { useListParams } from '@/shared/lib/use-list-params';
@@ -366,6 +366,7 @@ export function OrganizationsPage() {
             {innError(form.inn) && (
               <div className="text-xs text-destructive">{innError(form.inn)}</div>
             )}
+            <LookupByIdButton kind="inn" value={form.inn} onFound={fillFromRegistry} />
           </Field>
           <Field>
             <FieldLabel htmlFor="org-ogrn">ОГРН</FieldLabel>
@@ -379,10 +380,8 @@ export function OrganizationsPage() {
             {ogrnError(form.ogrn) && (
               <div className="text-xs text-destructive">{ogrnError(form.ogrn)}</div>
             )}
+            <LookupByIdButton kind="ogrn" value={form.ogrn} onFound={fillFromRegistry} />
           </Field>
-        </div>
-        <div className="-mt-1 flex justify-end">
-          <InnLookupButton inn={form.inn} ogrn={form.ogrn} onFound={fillFromRegistry} />
         </div>
         <Field>
           <FieldLabel htmlFor="org-address">Адрес</FieldLabel>
