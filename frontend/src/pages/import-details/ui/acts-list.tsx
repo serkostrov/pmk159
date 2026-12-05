@@ -6,25 +6,27 @@ import {
   type DateMode,
 } from '@contracts';
 import { materialsText } from '@core';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import {
   ActStatusBadge,
+  useActMarks,
   useActs,
   useActsOverview,
   useAssignDates,
   useCreateAct,
+  useExportAct,
   useLinkMaterial,
   useMergeActs,
   useRecreateActs,
   useRenumberActs,
 } from '@/entities/act';
 import { ActEditor } from '@/features/act-editor';
-import { ExportDialog, TemplateDialog } from '@/features/act-export';
+import { ExportDialog, TemplateDialog, usePrintActs } from '@/features/act-export';
 import { QualityApplyDialog } from '@/features/quality-apply';
 import { apiUrl, download, errorMessage } from '@/shared/api/http';
-import { formatDate } from '@/shared/lib/format';
+import { formatDate, formatDateTime } from '@/shared/lib/format';
 import { filterByQuery } from '@/shared/lib/search';
 import { useMediaQuery } from '@/shared/lib/use-media-query';
 import { cn } from '@/shared/lib/utils';
@@ -54,7 +56,6 @@ import {
 } from '@/shared/ui/dialog';
 import {
   CalendarDays,
-  CheckCircle2,
   Copy,
   Download,
   FileSpreadsheet,
@@ -63,6 +64,7 @@ import {
   Lock,
   Pencil,
   Plus,
+  Printer,
   RotateCw,
   TriangleAlertIcon,
 } from '@/shared/ui/icons';
@@ -117,6 +119,9 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
   const [moving, setMoving] = useState<{ positionId: string } | null>(null);
   const [datesOpen, setDatesOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const marks = useActMarks(importId);
+  const printActs = usePrintActs(importId);
+  const exportOne = useExportAct(importId);
   const [mergeDownloading, setMergeDownloading] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [qualityOpen, setQualityOpen] = useState(false);
@@ -216,6 +221,41 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
       },
     );
   };
+
+  /** Печать: выбранные акты или все показанные, в порядке реестра. */
+  const printSelected = () => {
+    const list = checked.size ? filtered.filter((act) => checked.has(act.id)) : filtered;
+    if (!list.length) return;
+    const title =
+      list.length === 1
+        ? `АОСР №${list[0].number}`
+        : `АОСР №${list[0].number}–${list.at(-1)?.number}`;
+    printActs.mutate(
+      { actIds: list.map((act) => act.id), title },
+      {
+        onSuccess: () => toast.success(`Отмечено напечатанными: ${list.length}`),
+        onError: (error) => toast.error(errorMessage(error)),
+      },
+    );
+  };
+
+  const printOne = (act: ActDto) =>
+    printActs.mutate(
+      { actIds: [act.id], title: `АОСР №${act.number}` },
+      { onError: (error) => toast.error(errorMessage(error)) },
+    );
+
+  const downloadOne = (act: ActDto) =>
+    exportOne.mutate(act.id, {
+      onSuccess: () => toast.success(`Акт №${act.number} скачан`),
+      onError: (error) => toast.error(errorMessage(error)),
+    });
+
+  const setMark = (id: string, patch: { printed?: boolean; exported?: boolean }) =>
+    marks.mutate(
+      { actIds: [id], ...patch },
+      { onError: (error) => toast.error(errorMessage(error)) },
+    );
 
   const saveMergeExcel = async () => {
     setMergeDownloading(true);
@@ -318,6 +358,17 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
         >
           <CalendarDays />
           Даты
+        </Button>
+        <Button
+          variant="outline"
+          onClick={printSelected}
+          disabled={!filtered.length || printActs.isPending}
+          title="Напечатать выбранные или все показанные акты одним заданием"
+        >
+          <Printer />
+          {printActs.isPending
+            ? 'Готовим…'
+            : `Печать${checked.size > 0 ? ` (${checked.size})` : ''}`}
         </Button>
         <Button
           variant="outline"
@@ -444,9 +495,6 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
                         aria-label="Номер зафиксирован"
                       />
                     )}
-                    {act.exportedAt && (
-                      <CheckCircle2 className="size-4 text-info" aria-label="Акт выгружен в Word" />
-                    )}
                     {act.representativeWarnings.length > 0 && (
                       <span
                         role="img"
@@ -456,6 +504,45 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
                         <TriangleAlertIcon className="size-4 text-warning" />
                       </span>
                     )}
+                  </span>
+                ),
+              },
+              {
+                key: 'marks',
+                header: (
+                  <span className="inline-flex items-center gap-2 text-muted-foreground">
+                    <Printer className="size-4" aria-label="Напечатан" />
+                    <Download className="size-4" aria-label="Скачан" />
+                  </span>
+                ),
+                sortLabel: 'Отметки',
+                mobile: 'meta',
+                className: 'w-20',
+                interactive: true,
+                cell: (act) => (
+                  <span className="inline-flex items-center gap-0.5">
+                    <MarkToggle
+                      on={Boolean(act.printedAt)}
+                      icon={<Printer />}
+                      onLabel={`Напечатан ${formatDateTime(act.printedAt)}. Нажмите, чтобы снять отметку`}
+                      offLabel="Не печатался. Нажмите, чтобы напечатать"
+                      disabled={marks.isPending || printActs.isPending}
+                      onToggle={(value) =>
+                        value ? printOne(act) : setMark(act.id, { printed: false })
+                      }
+                      tone="success"
+                    />
+                    <MarkToggle
+                      on={Boolean(act.exportedAt)}
+                      icon={<Download />}
+                      onLabel={`Скачан ${formatDateTime(act.exportedAt)}, правки закрыты. Нажмите, чтобы снять отметку и снова разрешить правки`}
+                      offLabel="Не скачивался. Нажмите, чтобы скачать в Word (правки закроются)"
+                      disabled={marks.isPending || exportOne.isPending}
+                      onToggle={(value) =>
+                        value ? downloadOne(act) : setMark(act.id, { exported: false })
+                      }
+                      tone="info"
+                    />
                   </span>
                 ),
               },
@@ -712,5 +799,46 @@ export function ActsList({ importId, periodFrom, periodTo }: Props) {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** Отметка в реестре: не горит — нажатие выполняет действие, горит — снимает отметку. */
+function MarkToggle({
+  on,
+  icon,
+  onLabel,
+  offLabel,
+  tone,
+  disabled,
+  onToggle,
+}: {
+  on: boolean;
+  icon: ReactNode;
+  onLabel: string;
+  offLabel: string;
+  tone: 'success' | 'info';
+  disabled?: boolean;
+  onToggle: (value: boolean) => void;
+}) {
+  const label = on ? onLabel : offLabel;
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-pressed={on}
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={() => onToggle(!on)}
+      className={cn(
+        on
+          ? tone === 'success'
+            ? 'bg-success-soft text-success hover:bg-success-soft/70 hover:text-success'
+            : 'bg-info-soft text-info hover:bg-info-soft/70 hover:text-info'
+          : 'text-muted-foreground/40 hover:text-muted-foreground',
+      )}
+    >
+      {icon}
+    </Button>
   );
 }

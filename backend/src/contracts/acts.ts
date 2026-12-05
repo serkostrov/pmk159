@@ -60,9 +60,27 @@ export type ActDto = {
   order: number;
   /** Когда акт выгружен в Word; null — ещё не выгружался */
   exportedAt: string | null;
+  /** Когда акт отправлен на печать; null — не печатался или отметку сняли */
+  printedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
+
+/**
+ * Отметки «напечатан» и «скачан» у нескольких актов сразу: true ставит, false снимает,
+ * отсутствующее поле не трогает. Снятая «скачан» снова разрешает правки акта.
+ */
+export const actsMarksSchema = z
+  .object({
+    actIds: z.array(idSchema).min(1).max(1000),
+    printed: z.boolean().optional(),
+    exported: z.boolean().optional(),
+  })
+  .refine((v) => v.printed !== undefined || v.exported !== undefined, {
+    message: 'Не указано, какую отметку менять',
+  });
+export type ActsMarks = z.infer<typeof actsMarksSchema>;
+export type ActsMarksResult = { updated: number };
 
 /** Правка акта с экрана: любое поле — необязательно, меняется только присланное. */
 export const actUpdateSchema = z.object({

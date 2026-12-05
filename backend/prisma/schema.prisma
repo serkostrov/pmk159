@@ -218,6 +218,8 @@ model Act {
   manualMaterials Json                @default("{}")
   /// Акт выгружен в Word; после этого правки запрещены
   exportedAt      DateTime?
+  /// Акт отправлен на печать (отметка ПТО, снимается вручную); правки не блокирует
+  printedAt       DateTime?
   /// Порядок в реестре
   order           Int                 @default(0)
   createdAt       DateTime            @default(now())

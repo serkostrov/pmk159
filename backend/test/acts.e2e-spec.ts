@@ -187,6 +187,36 @@ describe('Акты АОСР и правила (e2e)', () => {
     expect(back.body.unlinkedMaterials).toEqual([]);
   });
 
+  it('отметки «напечатан» и «скачан» ставятся и снимаются; без «скачан» акт снова правится', async () => {
+    const { agent } = await signIn(app);
+    const { id } = await upload(agent);
+    const [first, second] = (await agent.get(`/api/imports/${id}/acts`).expect(200)).body;
+
+    await agent
+      .patch(`/api/imports/${id}/acts/marks`)
+      .send({ actIds: [first.id] })
+      .expect(400);
+    const set = await agent
+      .patch(`/api/imports/${id}/acts/marks`)
+      .send({ actIds: [first.id, second.id], printed: true, exported: true })
+      .expect(200);
+    expect(set.body.updated).toBe(2);
+    let acts = (await agent.get(`/api/imports/${id}/acts`).expect(200)).body;
+    expect(acts[0].printedAt).not.toBeNull();
+    expect(acts[0].exportedAt).not.toBeNull();
+    await agent.patch(`/api/acts/${first.id}`).send({ works: 'правка' }).expect(409);
+
+    await agent
+      .patch(`/api/imports/${id}/acts/marks`)
+      .send({ actIds: [first.id], exported: false })
+      .expect(200);
+    acts = (await agent.get(`/api/imports/${id}/acts`).expect(200)).body;
+    expect(acts[0].exportedAt).toBeNull();
+    expect(acts[0].printedAt).not.toBeNull();
+    expect(acts[1].exportedAt).not.toBeNull();
+    await agent.patch(`/api/acts/${first.id}`).send({ works: 'правка' }).expect(200);
+  });
+
   it('удалённый акт не возвращается при следующем открытии', async () => {
     const { agent } = await signIn(app);
     const { id } = await upload(agent);

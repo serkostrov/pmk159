@@ -1,12 +1,12 @@
-import { renderAsync } from 'docx-preview';
 import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/shared/lib/utils';
 import { Button } from '@/shared/ui/button';
 import { Loader2, ZoomIn, ZoomOut } from '@/shared/ui/icons';
+import { printPages, renderPaged } from '../lib/paginate';
 
 export type DocxPreviewHandle = {
-  /** Печать документа как есть: страницы A4 без серого фона и теней */
-  print: (title: string) => void;
+  /** Печать документа как на экране: те же страницы A4, без серого фона и теней */
+  print: (title: string) => Promise<void>;
 };
 
 type Props = {
@@ -20,17 +20,9 @@ type Props = {
 
 const ZOOMS = [0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5];
 
-/** Стили печати: страница docx-preview уже размечена в см, поля листа — нулевые. */
-const PRINT_CSS = `
-@page { size: A4; margin: 0; }
-html, body { margin: 0; background: #fff; }
-.docx-wrapper { background: none !important; padding: 0 !important; display: block !important; }
-.docx-wrapper > section.docx { box-shadow: none !important; margin: 0 !important; break-after: page; }
-`;
-
 /**
- * Предпросмотр docx в браузере (docx-preview, без внешних сервисов). Страницы — как в Word,
- * по умолчанию масштаб «по ширине» области; новый вариант документа подменяет прежний
+ * Предпросмотр docx в браузере (docx-preview, без внешних сервисов). Страницы раскладываем
+ * сами (`renderPaged`): листы A4 с полями документа, как в Word и Pages. По умолчанию масштаб «по ширине» области; новый вариант документа подменяет прежний
  * целиком, без мигания пустотой.
  */
 export function DocxPreview({ blob, loading, error, className, ref }: Props) {
@@ -45,18 +37,11 @@ export function DocxPreview({ blob, loading, error, className, ref }: Props) {
   useEffect(() => {
     if (!blob || !host.current) return;
     let cancelled = false;
-    const next = document.createElement('div');
     setRendering(true);
-    renderAsync(blob, next, next, {
-      inWrapper: true,
-      ignoreWidth: false,
-      ignoreHeight: false,
-      breakPages: true,
-      experimental: true,
-    })
-      .then(() => {
+    renderPaged(blob)
+      .then((nodes) => {
         if (cancelled || !host.current) return;
-        host.current.replaceChildren(...next.childNodes);
+        host.current.replaceChildren(...nodes);
         setRenderError(null);
         const page = host.current.querySelector<HTMLElement>('section.docx');
         setPageWidth(page?.offsetWidth ?? 0);
@@ -81,22 +66,8 @@ export function DocxPreview({ blob, loading, error, className, ref }: Props) {
 
   useImperativeHandle(ref, () => ({
     print: (title) => {
-      if (!host.current?.innerHTML) return;
-      const frame = document.createElement('iframe');
-      frame.setAttribute('aria-hidden', 'true');
-      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
-      const safeTitle = title.replace(/</g, '&lt;');
-      frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><title>${safeTitle}</title><style>${PRINT_CSS}</style></head><body>${host.current.innerHTML}</body></html>`;
-      frame.onload = () => {
-        const win = frame.contentWindow;
-        if (!win) return;
-        win.addEventListener('afterprint', () => frame.remove());
-        win.focus();
-        win.print();
-        // Safari не всегда шлёт afterprint
-        setTimeout(() => frame.remove(), 60_000);
-      };
-      document.body.append(frame);
+      if (!host.current?.innerHTML) return Promise.resolve();
+      return printPages(host.current.innerHTML, title);
     },
   }));
 

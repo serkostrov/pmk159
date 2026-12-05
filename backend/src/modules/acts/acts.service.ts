@@ -16,6 +16,8 @@ import {
   type ActStatusDto,
   type ActsDates,
   type ActsDatesResult,
+  type ActsMarks,
+  type ActsMarksResult,
   type ActsMerge,
   type ActsOverview,
   type ActUpdate,
@@ -149,6 +151,7 @@ const toDto = (row: Act, object: ActObject = null): ActDto => ({
   representativeWarnings: warningsFor(object, [isoDate(row.startDate), isoDate(row.endDate)]),
   order: row.order,
   exportedAt: row.exportedAt?.toISOString() ?? null,
+  printedAt: row.printedAt?.toISOString() ?? null,
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
 });
@@ -435,6 +438,41 @@ export class ActsService {
       ctx.importId = importId;
     }
     return this.list(importId);
+  }
+
+  /**
+   * Отметки «напечатан» и «скачан». Ставит печать фронтенд после диалога печати, скачивание —
+   * сама выгрузка; здесь — ручная отметка и снятие. Без «скачан» акт снова можно править.
+   */
+  async setMarks(importId: string, body: ActsMarks): Promise<ActsMarksResult> {
+    await this.ensureImport(importId);
+    const now = new Date();
+    const data = {
+      ...(body.printed !== undefined ? { printedAt: body.printed ? now : null } : {}),
+      ...(body.exported !== undefined ? { exportedAt: body.exported ? now : null } : {}),
+    };
+    const ids = [...new Set(body.actIds)];
+    const result = await this.prisma.act.updateMany({
+      where: { importId, id: { in: ids } },
+      data,
+    });
+    const ctx = audit();
+    if (ctx) {
+      const parts = [
+        body.printed !== undefined &&
+          (body.printed ? 'отмечены напечатанными' : 'снята отметка печати'),
+        body.exported !== undefined &&
+          (body.exported ? 'отмечены скачанными' : 'снята отметка скачивания'),
+      ].filter(Boolean);
+      ctx.summary = `Акты (${result.count} шт.): ${parts.join(', ')}`;
+      ctx.changes = {
+        affected: result.count as unknown,
+        ...(body.printed !== undefined ? { printed: body.printed as unknown } : {}),
+        ...(body.exported !== undefined ? { exported: body.exported as unknown } : {}),
+      };
+      ctx.importId = importId;
+    }
+    return { updated: result.count };
   }
 
   /** Перенумеровать только незафиксированные номера; зафиксированные не трогаем. */

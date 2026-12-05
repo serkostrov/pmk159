@@ -2,7 +2,7 @@ import type { ActUpdate } from '@contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { ActStatusBadge, useActPreview, useActs, useExportAct } from '@/entities/act';
+import { ActStatusBadge, useActMarks, useActPreview, useActs, useExportAct } from '@/entities/act';
 import { useImport } from '@/entities/import';
 import { ActEditor } from '@/features/act-editor';
 import { DocxPreview, type DocxPreviewHandle } from '@/features/act-export';
@@ -68,6 +68,7 @@ export function ActPage() {
   const acts = useActs(importId);
   const detail = useImport(importId);
   const exportAct = useExportAct(importId);
+  const marks = useActMarks(importId);
   const previewRef = useRef<DocxPreviewHandle>(null);
 
   const [draft, setDraft] = useState<ActUpdate | null>(null);
@@ -185,6 +186,11 @@ export function ActPage() {
                 Выгружен
               </Badge>
             )}
+            {act.printedAt && (
+              <Badge variant="success" title={formatDateTime(act.printedAt)}>
+                Напечатан
+              </Badge>
+            )}
           </div>
           <p className="mt-0.5 truncate text-sm text-muted-foreground">
             {[act.objectName, detail.data?.fileName, act.section].filter(Boolean).join(' · ')}
@@ -219,7 +225,11 @@ export function ActPage() {
           </div>
           <Button
             variant="outline"
-            onClick={() => previewRef.current?.print(title)}
+            onClick={async () => {
+              await previewRef.current?.print(title);
+              // Отменённую печать браузер не отличает от выполненной — отметку можно снять в реестре
+              marks.mutate({ actIds: [act.id], printed: true });
+            }}
             disabled={!file}
           >
             <Printer />

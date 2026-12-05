@@ -33,6 +33,7 @@ export const AUDIT_ACTIONS = {
   'act.delete': { label: 'Удалён акт', entity: 'act' },
   'act.merge': { label: 'Акты объединены', entity: 'act' },
   'act.renumber': { label: 'Акты перенумерованы', entity: 'act' },
+  'act.marks': { label: 'Отметки печати и скачивания', entity: 'act' },
   'act.dates': { label: 'Расставлены даты', entity: 'act' },
   'act.recreate': { label: 'Акты пересобраны', entity: 'act' },
   'act.materials': { label: 'Изменена перепривязка материалов', entity: 'act' },

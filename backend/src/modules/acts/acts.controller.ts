@@ -5,9 +5,11 @@ import { Audit } from '../../common/audit/audit.decorators.js';
 import {
   type ActDto,
   type ActsDatesResult,
+  type ActsMarksResult,
   type ActsOverview,
   actCreateSchema,
   actsDatesSchema,
+  actsMarksSchema,
   actsMergeSchema,
   actsRenumberSchema,
   actUpdateSchema,
@@ -68,6 +70,16 @@ export class ActsController {
     @Body({ schema: actsDatesSchema }) body: z.output<typeof actsDatesSchema>,
   ): Promise<ActsDatesResult> {
     return this.acts.assignDates(importId, body);
+  }
+
+  /** Отметки «напечатан» и «скачан» у выбранных актов: поставить или снять. */
+  @Audit('act.marks')
+  @Patch('marks')
+  marks(
+    @Param('importId', { schema: idSchema }) importId: string,
+    @Body({ schema: actsMarksSchema }) body: z.output<typeof actsMarksSchema>,
+  ): Promise<ActsMarksResult> {
+    return this.acts.setMarks(importId, body);
   }
 
   /** Сводка: сколько готовых, сколько требуют схемы, какие материалы без работы. */

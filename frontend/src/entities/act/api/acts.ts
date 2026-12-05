@@ -4,6 +4,8 @@ import type {
   ActsDates,
   ActsDatesResult,
   ActsExport,
+  ActsMarks,
+  ActsMarksResult,
   ActsMerge,
   ActsOverview,
   ActUpdate,
@@ -124,4 +126,17 @@ export function useActPreview(importId: string, actId: string, draft: ActUpdate 
     placeholderData: keepPreviousData,
     staleTime: 60_000,
   });
+}
+
+/** Отметки «напечатан» и «скачан»: поставить или снять у нескольких актов. */
+export function useActMarks(importId: string) {
+  return useMutation({
+    mutationFn: (body: ActsMarks) =>
+      http<ActsMarksResult>(`/imports/${importId}/acts/marks`, { method: 'PATCH', body }),
+  });
+}
+
+/** Сохранённый акт в docx без отметки «выгружен» — для печати пачкой. */
+export function fetchActPreview(importId: string, actId: string) {
+  return fetchFile(apiUrl(`/imports/${importId}/acts/${actId}/preview`));
 }
