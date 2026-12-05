@@ -14,6 +14,7 @@ import { DataList } from '@/shared/ui/data-list';
 import { Building2, Plus, Upload } from '@/shared/ui/icons';
 import { FilterSelect, ListToolbar, NothingFound } from '@/shared/ui/list-toolbar';
 import { ListSkeleton } from '@/shared/ui/skeletons';
+import { InstitutionTypeBadge } from './institution-type-badge';
 import { ObjectFormDialog } from './object-form-dialog';
 
 /** Объекты строительства: карточка, участники, привязанные импорты. */
@@ -167,7 +168,7 @@ export function ObjectsPage() {
               sortKey: 'institutionType',
               cell: (row) =>
                 row.institutionType ? (
-                  <Badge variant="outline">{row.institutionType}</Badge>
+                  <InstitutionTypeBadge type={row.institutionType} />
                 ) : (
                   <span className="text-muted-foreground">—</span>
                 ),
@@ -177,8 +178,12 @@ export function ObjectsPage() {
               header: 'Импорты и акты',
               cell: (row) => (
                 <div className="flex gap-1">
-                  <Badge variant="secondary">{row.importsCount} имп.</Badge>
-                  <Badge variant="outline">{row.actsCount} актов</Badge>
+                  <Badge variant={row.importsCount ? 'default' : 'secondary'}>
+                    {row.importsCount} имп.
+                  </Badge>
+                  <Badge variant={row.actsCount ? 'success' : 'secondary'}>
+                    {row.actsCount} актов
+                  </Badge>
                 </div>
               ),
             },

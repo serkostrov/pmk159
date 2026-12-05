@@ -42,6 +42,7 @@ import {
 } from '@/shared/ui/icons';
 import { PageLoader } from '@/shared/ui/page-loader';
 import { SimpleSelect } from '@/shared/ui/simple-select';
+import { InstitutionTypeBadge } from './institution-type-badge';
 import { ObjectFormDialog } from './object-form-dialog';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -154,7 +155,7 @@ export function ObjectPage() {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold">{data.name}</h1>
-            {data.institutionType && <Badge variant="outline">{data.institutionType}</Badge>}
+            {data.institutionType && <InstitutionTypeBadge type={data.institutionType} />}
           </div>
           <p className="text-sm text-muted-foreground">{data.address ?? 'Адрес не указан'}</p>
         </div>
