@@ -1,4 +1,4 @@
-import type { OrganizationImportRow } from '@contracts';
+import type { OrganizationDto, OrganizationImportRow } from '@contracts';
 import {
   cellText,
   columnLetter,
@@ -12,16 +12,17 @@ import {
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { useImportOrganizations } from '@/entities/organization';
+import { useImportOrganizations, useOrganizations } from '@/entities/organization';
 import { FileDropzone } from '@/features/import-file';
 import { errorMessage } from '@/shared/api/http';
 import { filterByQuery } from '@/shared/lib/search';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
+import { Checkbox } from '@/shared/ui/checkbox';
 import { DataList } from '@/shared/ui/data-list';
 import { Field, FieldLabel } from '@/shared/ui/field';
-import { ArrowLeft, CheckCircle2, Upload } from '@/shared/ui/icons';
+import { ArrowLeft, CheckCircle2, FileWarning, Upload } from '@/shared/ui/icons';
 import { ListToolbar } from '@/shared/ui/list-toolbar';
 import { NumberInput } from '@/shared/ui/number-input';
 import { SimpleSelect } from '@/shared/ui/simple-select';
@@ -44,6 +45,13 @@ const ROLES: { role: Role; label: string; required?: boolean; keys: string[] }[]
 ];
 
 const norm = (value: string) => value.toLowerCase().replace(/ё/g, 'е').trim();
+
+/** Строка файла: line — номер строки в Excel, по нему отмечаем галочки. */
+type FileRow = OrganizationImportRow & { line: number };
+type Duplicate = { org: OrganizationDto; by: 'ИНН' | 'ОГРН' | 'названию' };
+
+const rowError = (row: OrganizationImportRow) =>
+  (row.inn && innError(row.inn)) || (row.ogrn && ogrnError(row.ogrn)) || null;
 
 const detect = (grid: Grid): { headerRow: number; mapping: Mapping } => {
   for (let row = 0; row < Math.min(grid.rows.length, 40); row += 1) {
@@ -68,6 +76,9 @@ export function OrganizationsImportPage() {
   const [q, setQ] = useState('');
   const navigate = useNavigate();
   const importOrganizations = useImportOrganizations();
+  const { data: existingOrgs = [] } = useOrganizations();
+  /** Отмеченные строки (номера строк Excel); null — отметка по умолчанию */
+  const [picked, setPicked] = useState<Set<number> | null>(null);
   const [loaded, setLoaded] = useState<{
     file: File;
     workbook: Workbook;
@@ -100,6 +111,7 @@ export function OrganizationsImportPage() {
       setLoaded({ file, workbook, sheetName: sheet.sheet });
       setHeaderRow(auto.headerRow);
       setMapping(auto.mapping);
+      setPicked(null);
       setResult(null);
     } catch {
       toast.error('Не удалось прочитать файл. Пересохраните его в Excel (.xlsx)');
@@ -114,6 +126,7 @@ export function OrganizationsImportPage() {
     setLoaded({ ...loaded, sheetName });
     setHeaderRow(auto.headerRow);
     setMapping(auto.mapping);
+    setPicked(null);
   };
 
   const columns = grid
@@ -125,16 +138,18 @@ export function OrganizationsImportPage() {
       }))
     : [];
 
-  const rows = useMemo<OrganizationImportRow[]>(() => {
-    if (!grid || !mapping.name) return [];
+  const rows = useMemo<FileRow[]>(() => {
+    // Колонка A — индекс 0, поэтому сравниваем с undefined, а не на «ложность»
+    if (!grid || mapping.name === undefined) return [];
     const body = grid.rows.slice(headerRow);
     return body
-      .map((cells) => {
+      .map((cells, index) => {
         const text = (role: Role) => {
           const column = mapping[role];
           return column === undefined ? '' : cellText(cells[column] ?? null).trim();
         };
         return {
+          line: headerRow + index + 1,
           name: text('name'),
           kind: 'other' as const,
           inn: text('inn') || null,
@@ -147,22 +162,85 @@ export function OrganizationsImportPage() {
       .filter((row) => row.name);
   }, [grid, headerRow, mapping]);
 
-  const invalid = rows.filter(
-    (row) => (row.inn && innError(row.inn)) || (row.ogrn && ogrnError(row.ogrn)),
+  // Дубли ищем так же, как сервер при импорте: по ИНН, ОГРН или точному названию
+  const findExisting = useMemo(() => {
+    const byInn = new Map<string, OrganizationDto>();
+    const byOgrn = new Map<string, OrganizationDto>();
+    const byName = new Map<string, OrganizationDto>();
+    for (const org of existingOrgs) {
+      if (org.inn) byInn.set(org.inn, org);
+      if (org.ogrn) byOgrn.set(org.ogrn, org);
+      byName.set(norm(org.name), org);
+    }
+    return (row: OrganizationImportRow): Duplicate | null => {
+      const inn = row.inn ? byInn.get(row.inn) : undefined;
+      if (inn) return { org: inn, by: 'ИНН' };
+      const ogrn = row.ogrn ? byOgrn.get(row.ogrn) : undefined;
+      if (ogrn) return { org: ogrn, by: 'ОГРН' };
+      const name = byName.get(norm(row.name));
+      return name ? { org: name, by: 'названию' } : null;
+    };
+  }, [existingOrgs]);
+
+  const duplicates = useMemo(() => {
+    const found = new Map<number, Duplicate>();
+    for (const row of rows) {
+      const match = findExisting(row);
+      if (match) found.set(row.line, match);
+    }
+    return found;
+  }, [rows, findExisting]);
+
+  const invalid = rows.filter((row) => rowError(row));
+
+  // По умолчанию отмечены новые организации с верными реквизитами. Пока пользователь
+  // не трогал галочки (picked = null), отметка следует за файлом и справочником.
+  const defaultPicked = useMemo(
+    () =>
+      new Set(rows.filter((row) => !duplicates.has(row.line) && !rowError(row)).map((r) => r.line)),
+    [rows, duplicates],
   );
-  const canSave = rows.length > 0 && invalid.length === 0;
+  const checked = picked ?? defaultPicked;
+  const selectable = rows.filter((row) => !rowError(row));
+  const selectedRows = rows.filter((row) => checked.has(row.line));
+  const checkedDuplicates = selectedRows.filter((row) => duplicates.has(row.line)).length;
+  const allChecked =
+    selectable.length > 0 && selectable.every((row) => checked.has(row.line))
+      ? true
+      : selectedRows.length > 0
+        ? 'indeterminate'
+        : false;
+
+  const toggleOne = (line: number, on: boolean) =>
+    setPicked((prev) => {
+      const next = new Set(prev ?? defaultPicked);
+      if (on) next.add(line);
+      else next.delete(line);
+      return next;
+    });
+  const setAll = (on: boolean) => setPicked(new Set(on ? selectable.map((row) => row.line) : []));
+  const dropDuplicates = () =>
+    setPicked(new Set([...checked].filter((line) => !duplicates.has(line))));
+
+  const canSave = selectedRows.length > 0;
 
   const save = () => {
     if (!canSave) {
-      toast.error('Проверьте колонки и реквизиты');
+      toast.error('Отметьте строки для импорта');
       return;
     }
     importOrganizations.mutate(
-      { rows, updateExisting: true },
+      { rows: selectedRows.map(({ line: _line, ...row }) => row), updateExisting: true },
       {
         onSuccess: (value) => {
-          setResult(value);
           toast.success(`Импорт: добавлено ${value.created}, обновлено ${value.updated}`);
+          // Всё сохранилось — возвращаемся к списку. Есть ошибки — остаёмся и показываем их
+          if (value.errors.length === 0) {
+            navigate('/organizations');
+            return;
+          }
+          setResult(value);
+          setPicked(null);
         },
         onError: (error) => toast.error(errorMessage(error)),
       },
@@ -190,7 +268,8 @@ export function OrganizationsImportPage() {
           <CardContent className="pt-6">
             <FileDropzone
               onFile={openFile}
-              hint="Список организаций в Excel (.xlsx, .xls). До 20 МБ."
+              title="Перетащите список организаций сюда"
+              hint="Или нажмите, чтобы выбрать файл Excel (.xlsx, .xls). До 20 МБ."
             />
           </CardContent>
         </Card>
@@ -224,7 +303,10 @@ export function OrganizationsImportPage() {
                     min={1}
                     max={grid?.rows.length ?? 1}
                     value={headerRow}
-                    onChange={(e) => setHeaderRow(Number(e.target.value) || 1)}
+                    onChange={(e) => {
+                      setHeaderRow(Number(e.target.value) || 1);
+                      setPicked(null);
+                    }}
                   />
                 </Field>
               </div>
@@ -238,14 +320,15 @@ export function OrganizationsImportPage() {
                     </FieldLabel>
                     <SimpleSelect
                       value={mapping[role] === undefined ? null : String(mapping[role])}
-                      onChange={(value) =>
+                      onChange={(value) => {
+                        setPicked(null);
                         setMapping((prev) => {
                           const next = { ...prev };
                           if (value === null) delete next[role];
                           else next[role] = Number(value);
                           return next;
-                        })
-                      }
+                        });
+                      }}
                       options={columns}
                       noneLabel="Не использовать"
                       aria-label={label}
@@ -258,19 +341,46 @@ export function OrganizationsImportPage() {
                 <Badge variant={rows.length ? 'secondary' : 'outline'}>
                   Найдено строк: {rows.length}
                 </Badge>
+                <Badge variant={selectedRows.length ? 'default' : 'outline'}>
+                  Отмечено: {selectedRows.length}
+                </Badge>
+                {duplicates.size > 0 && (
+                  <Badge variant="warning">Уже в справочнике: {duplicates.size}</Badge>
+                )}
                 {invalid.length > 0 && (
                   <Badge variant="destructive">Ошибки реквизитов: {invalid.length}</Badge>
                 )}
                 <Button variant="outline" size="sm" className="ml-auto" asChild>
-                  <Link to="/organizations">Отмена</Link>
+                  <Link to="/organizations">{result ? 'Закрыть' : 'Отмена'}</Link>
                 </Button>
                 <Button onClick={save} disabled={!canSave || importOrganizations.isPending}>
                   <Upload />
-                  Импортировать
+                  Импортировать{selectedRows.length ? ` (${selectedRows.length})` : ''}
                 </Button>
               </div>
             </CardContent>
           </Card>
+
+          {duplicates.size > 0 && (
+            <Card className="border-warning/40">
+              <CardContent className="flex flex-wrap items-center gap-3 py-3 text-sm">
+                <FileWarning className="size-5 text-warning" />
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">Уже есть в справочнике: {duplicates.size}</div>
+                  <div className="text-muted-foreground">
+                    {checkedDuplicates > 0
+                      ? `Отмечено дублей: ${checkedDuplicates}. Их реквизиты в справочнике обновятся из файла.`
+                      : 'Совпадение по ИНН, ОГРН или названию. Галочки с них сняты — импортируем без них.'}
+                  </div>
+                </div>
+                {checkedDuplicates > 0 && (
+                  <Button variant="outline" size="sm" onClick={dropDuplicates}>
+                    Импортировать без них
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           {invalid.length > 0 && (
             <Card className="border-destructive/40">
@@ -282,8 +392,8 @@ export function OrganizationsImportPage() {
                     .slice(0, 8)
                     .map((row) => row.name)
                     .join(', ')}
-                  {invalid.length > 8 ? ' и другие' : ''} не пройдут проверку контрольной суммы.
-                  Исправьте файл или колонки.
+                  {invalid.length > 8 ? ' и другие' : ''} не проходят проверку контрольной суммы и в
+                  импорт не попадут. Исправьте файл или колонки.
                 </div>
               </CardContent>
             </Card>
@@ -318,17 +428,81 @@ export function OrganizationsImportPage() {
             active={q ? 1 : 0}
             onReset={() => setQ('')}
           />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setAll(true)}
+              disabled={!selectable.length}
+            >
+              Отметить все
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setAll(false)}
+              disabled={!selectedRows.length}
+            >
+              Снять все
+            </Button>
+            <span className="text-sm text-muted-foreground">
+              Импортируются только отмеченные строки
+            </span>
+          </div>
           <DataList
             rows={filterByQuery(rows, q, (row) => [row.name, row.inn, row.ogrn, row.address])}
-            rowKey={(row) => `${row.inn ?? row.name}-${row.ogrn ?? ''}`}
+            rowKey={(row) => String(row.line)}
+            rowMuted={(row) => !checked.has(row.line)}
             pageSize={100}
             columns={[
+              {
+                key: 'select',
+                header: (
+                  <Checkbox
+                    checked={allChecked}
+                    onCheckedChange={(value) => setAll(value === true)}
+                    disabled={!selectable.length}
+                    aria-label="Отметить все"
+                  />
+                ),
+                mobile: 'aside',
+                className: 'w-8',
+                interactive: true,
+                cell: (row) => (
+                  <Checkbox
+                    checked={checked.has(row.line)}
+                    onCheckedChange={(value) => toggleOne(row.line, value === true)}
+                    disabled={Boolean(rowError(row))}
+                    aria-label={`Импортировать «${row.name}»`}
+                  />
+                ),
+              },
               {
                 key: 'name',
                 header: 'Наименование',
                 mobile: 'title',
                 sortValue: (row) => row.name,
                 cell: (row) => <span className="font-medium">{row.name}</span>,
+              },
+              {
+                key: 'status',
+                header: 'Статус',
+                mobile: 'aside',
+                sortValue: (row) => (rowError(row) ? 2 : duplicates.has(row.line) ? 1 : 0),
+                cell: (row) => {
+                  const error = rowError(row);
+                  if (error)
+                    return <Badge variant="destructive">{error.split(' ')[0]} с ошибкой</Badge>;
+                  const dup = duplicates.get(row.line);
+                  if (dup) {
+                    return (
+                      <Badge variant="warning" title={`Совпадает по ${dup.by}: «${dup.org.name}»`}>
+                        Уже есть · по {dup.by}
+                      </Badge>
+                    );
+                  }
+                  return <Badge variant="success">Новая</Badge>;
+                },
               },
               {
                 key: 'inn',

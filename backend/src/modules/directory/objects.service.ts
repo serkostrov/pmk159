@@ -7,12 +7,14 @@ import {
   type ObjectListItem,
   type ObjectListQuery,
   type ObjectRepresentativesUpdate,
+  type ObjectsImport,
+  type ObjectsImportResult,
   type Page,
   REPRESENTATIVE_ROLE_LABELS,
   REPRESENTATIVE_ROLES,
   type RepresentativeRole,
 } from '../../contracts/index.js';
-import { activeDocument } from '../../core/index.js';
+import { activeDocument, matchOrganization, normalizeOrgName } from '../../core/index.js';
 import type {
   ConstructionObject,
   Import,
@@ -294,6 +296,82 @@ export class ObjectsService {
         : []),
     ]);
     return this.get(id);
+  }
+
+  /**
+   * Импорт списка объектов. Объект с тем же наименованием обновляется (пустые поля файла
+   * не затирают карточку), остальные создаются. Участник, которого нет в справочнике
+   * организаций, не роняет строку: поле остаётся пустым, в ответе — предупреждение.
+   */
+  async import(body: ObjectsImport): Promise<ObjectsImportResult> {
+    const result: ObjectsImportResult = {
+      created: 0,
+      updated: 0,
+      skipped: 0,
+      errors: [],
+      warnings: [],
+    };
+    const organizations = await this.prisma.organization.findMany({
+      select: { id: true, name: true, inn: true, ogrn: true },
+    });
+    const existing = await this.prisma.constructionObject.findMany({
+      select: { id: true, name: true },
+    });
+    const byName = new Map(existing.map((o) => [normalizeOrgName(o.name), o.id]));
+    const roles = [
+      ['customer', 'customerId', 'Заказчик'],
+      ['generalContractor', 'generalContractorId', 'Генподрядчик'],
+      ['contractor', 'contractorId', 'Исполнитель'],
+      ['designer', 'designerId', 'Проектировщик'],
+    ] as const;
+
+    for (const [index, row] of body.rows.entries()) {
+      const line = index + 1;
+      try {
+        const data: Prisma.ConstructionObjectUncheckedUpdateInput = { name: row.name };
+        if (row.address) data.address = row.address;
+        if (row.institutionType) data.institutionType = row.institutionType;
+        if (row.contractType) data.contractType = row.contractType;
+        if (row.contractNumber) data.contractNumber = row.contractNumber;
+        if (row.contractDate) data.contractDate = dbDate(row.contractDate);
+        if (row.copies) data.copies = row.copies;
+        for (const [field, idField, label] of roles) {
+          const reference = row[field];
+          if (!reference) continue;
+          const org = matchOrganization(reference, organizations);
+          if (org) data[idField] = org.id;
+          else {
+            result.warnings.push({
+              row: line,
+              message: `${label} ${reference} — нет в справочнике организаций`,
+            });
+          }
+        }
+
+        const id = byName.get(normalizeOrgName(row.name));
+        if (id) {
+          if (!body.updateExisting) {
+            result.skipped++;
+            continue;
+          }
+          await this.prisma.constructionObject.update({ where: { id }, data });
+          result.updated++;
+        } else {
+          const created = await this.prisma.constructionObject.create({
+            data: data as Prisma.ConstructionObjectUncheckedCreateInput,
+            select: { id: true },
+          });
+          byName.set(normalizeOrgName(row.name), created.id);
+          result.created++;
+        }
+      } catch (error) {
+        result.errors.push({
+          row: line,
+          message: error instanceof Error ? error.message : 'Не удалось сохранить объект',
+        });
+      }
+    }
+    return result;
   }
 
   /** Для подсказки в карточке: какие роли ещё свободны. */

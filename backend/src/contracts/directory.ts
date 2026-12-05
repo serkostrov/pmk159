@@ -127,6 +127,42 @@ export const objectInputSchema = z.object({
 });
 export type ObjectInput = z.infer<typeof objectInputSchema>;
 
+/**
+ * Импорт списка объектов из Excel: строки уже размечены на экране.
+ * Участники — текстом из файла (ИНН, ОГРН или название), сервер ищет их в справочнике.
+ * Пустое поле при обновлении существующего объекта не затирает то, что в нём уже есть.
+ */
+export const objectImportRowSchema = z.object({
+  name: requiredText(1000),
+  address: optionalText(1000),
+  institutionType: z.enum(INSTITUTION_TYPES).nullable().optional(),
+  contractType: optionalText(200),
+  contractNumber: optionalText(200),
+  contractDate: z.iso.date().nullable().optional(),
+  copies: z.number().int().min(1).max(100).nullable().optional(),
+  customer: optionalText(1000),
+  generalContractor: optionalText(1000),
+  contractor: optionalText(1000),
+  designer: optionalText(1000),
+});
+export type ObjectImportRow = z.infer<typeof objectImportRowSchema>;
+
+export const objectsImportSchema = z.object({
+  rows: z.array(objectImportRowSchema).min(1, 'Нет строк для импорта').max(2_000),
+  /** Обновлять объект с тем же наименованием */
+  updateExisting: z.boolean().default(true),
+});
+export type ObjectsImport = z.infer<typeof objectsImportSchema>;
+
+export type ObjectsImportResult = {
+  created: number;
+  updated: number;
+  skipped: number;
+  errors: { row: number; message: string }[];
+  /** Не найден участник в справочнике организаций: поле оставлено пустым */
+  warnings: { row: number; message: string }[];
+};
+
 export const objectRepresentativesSchema = z
   .object({
     assignments: z

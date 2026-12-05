@@ -62,6 +62,11 @@ type Props<T> = {
   pageSize?: number;
   /** Идёт загрузка новой страницы: прежние строки бледнеют */
   loading?: boolean;
+  /**
+   * Строка исключена (например, снята галочка при импорте): бледная на всю ширину.
+   * Флажки и кнопки («интерактивные» ячейки) остаются яркими, чтобы строку можно было вернуть.
+   */
+  rowMuted?: (row: T) => boolean;
 };
 
 const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
@@ -97,6 +102,7 @@ export function DataList<T>({
   pagination,
   pageSize = 25,
   loading,
+  rowMuted,
 }: Props<T>) {
   // Режим браузера: своя сортировка и свои страницы
   const [localSort, setLocalSort] = useState<{ key?: string; dir: SortDir }>({ dir: 'asc' });
@@ -235,27 +241,36 @@ export function DataList<T>({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {visible.map((row) => (
-              <TableRow
-                key={rowKey(row)}
-                className={cn(rowHref && 'relative', (onRowClick || rowHref) && 'cursor-pointer')}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
-              >
-                {columns.map((c) => (
-                  <TableCell
-                    key={c.key}
-                    className={cn(
-                      'whitespace-normal',
-                      rowHref && c.interactive && 'relative z-10',
-                      c.className,
-                    )}
-                  >
-                    {c === linkColumn && rowLink(row)}
-                    {c.cell(row)}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
+            {visible.map((row) => {
+              const muted = rowMuted?.(row) ?? false;
+              return (
+                <TableRow
+                  key={rowKey(row)}
+                  data-muted={muted || undefined}
+                  className={cn(
+                    rowHref && 'relative',
+                    (onRowClick || rowHref) && 'cursor-pointer',
+                    muted && 'bg-muted/60 hover:bg-muted/70',
+                  )}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                >
+                  {columns.map((c) => (
+                    <TableCell
+                      key={c.key}
+                      className={cn(
+                        'whitespace-normal transition-opacity',
+                        rowHref && c.interactive && 'relative z-10',
+                        muted && !c.interactive && 'opacity-45',
+                        c.className,
+                      )}
+                    >
+                      {c === linkColumn && rowLink(row)}
+                      {c.cell(row)}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </Card>
@@ -287,7 +302,14 @@ export function DataList<T>({
       >
         {visible.map((row) => {
           const content = (
-            <Card key={rowKey(row)} className="h-full gap-1.5 p-4 text-sm">
+            <Card
+              key={rowKey(row)}
+              data-muted={rowMuted?.(row) || undefined}
+              className={cn(
+                'h-full gap-1.5 p-4 text-sm',
+                rowMuted?.(row) && 'bg-muted/60 [&>*]:opacity-60 [&>*:first-child]:opacity-100',
+              )}
+            >
               {(title.length > 0 || aside.length > 0) && (
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1 font-medium">

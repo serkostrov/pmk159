@@ -6,6 +6,7 @@ import {
   isWorkingDay,
   maxDate,
   minDate,
+  parseCellDate,
   parseDateRu,
   workingDates,
 } from './dates.js';
@@ -89,5 +90,23 @@ describe('даты и производственный календарь', () =
 
   it('addDays через границу месяца', () => {
     expect(addDays('2025-04-30', 1)).toBe('2025-05-01');
+  });
+});
+
+describe('parseCellDate', () => {
+  it('понимает русскую дату, ISO, американский вид SheetJS и число Excel', () => {
+    expect(parseCellDate('31.03.2025')).toBe('2025-03-31');
+    expect(parseCellDate('31.03.2025г.')).toBe('2025-03-31');
+    expect(parseCellDate('1.4.25')).toBe('2025-04-01');
+    expect(parseCellDate('2025-03-31')).toBe('2025-03-31');
+    expect(parseCellDate('3/31/25')).toBe('2025-03-31');
+    expect(parseCellDate(45747)).toBe('2025-03-31');
+  });
+
+  it('не дата — null', () => {
+    expect(parseCellDate('31.02.2025')).toBeNull();
+    expect(parseCellDate('скоро')).toBeNull();
+    expect(parseCellDate(null)).toBeNull();
+    expect(parseCellDate('')).toBeNull();
   });
 });

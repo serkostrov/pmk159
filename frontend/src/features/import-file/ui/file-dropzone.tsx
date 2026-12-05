@@ -6,10 +6,12 @@ type Props = {
   onFile: (file: File) => void;
   disabled?: boolean;
   hint?: string;
+  /** Крупная подпись; по умолчанию — про смету и КС-2 */
+  title?: string;
 };
 
 /** Выбор файла сметы или КС-2: кнопка или перетаскивание. */
-export function FileDropzone({ onFile, disabled, hint }: Props) {
+export function FileDropzone({ onFile, disabled, hint, title }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
 
@@ -47,7 +49,7 @@ export function FileDropzone({ onFile, disabled, hint }: Props) {
         {over ? <FileSpreadsheet className="size-8" /> : <Upload className="size-8" />}
       </span>
       <span className="text-base font-semibold">
-        {over ? 'Отпустите файл' : 'Перетащите смету или КС-2 сюда'}
+        {over ? 'Отпустите файл' : (title ?? 'Перетащите смету или КС-2 сюда')}
       </span>
       <span className="text-sm text-muted-foreground">
         {hint ?? 'Или нажмите, чтобы выбрать файл Excel (.xlsx, .xls). До 20 МБ.'}

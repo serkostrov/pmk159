@@ -18,6 +18,7 @@ import { JournalModule } from './modules/journal/journal.module.js';
 import { MergeModule } from './modules/merge/merge.module.js';
 import { QualityModule } from './modules/quality/quality.module.js';
 import { ReferenceModule } from './modules/reference/reference.module.js';
+import { SuggestModule } from './modules/suggest/suggest.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
@@ -36,6 +37,7 @@ import { UsersModule } from './modules/users/users.module.js';
     ExportModule,
     QualityModule,
     ReferenceModule,
+    SuggestModule,
     UsersModule,
     AuditModuleRead,
   ],

@@ -57,3 +57,38 @@ export function ogrnError(value: string): string | null {
   if (!digitsOnly(value)) return null;
   return isValidOgrn(value) ? null : 'ОГРН не проходит проверку контрольной суммы';
 }
+
+/** Организация для сопоставления: достаточно названия и реквизитов. */
+export type OrganizationRef = { id: string; name: string; inn: string | null; ogrn: string | null };
+
+/** Название для сравнения: регистр, «ё», кавычки любого вида и лишние пробелы не значимы. */
+export function normalizeOrgName(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/[«»"„“”']/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Участник из файла (ИНН, ОГРН или название) → организация справочника.
+ * 10 или 12 цифр — ИНН, 13 или 15 — ОГРН, иначе — название. Не нашли — null.
+ */
+export function matchOrganization<T extends OrganizationRef>(
+  reference: string | null | undefined,
+  organizations: readonly T[],
+): T | null {
+  const text = reference?.trim();
+  if (!text) return null;
+  const digits = digitsOnly(text);
+  const onlyRequisite = /^[\d\s-]+$/.test(text);
+  if (onlyRequisite && (digits.length === 10 || digits.length === 12)) {
+    return organizations.find((org) => org.inn && digitsOnly(org.inn) === digits) ?? null;
+  }
+  if (onlyRequisite && (digits.length === 13 || digits.length === 15)) {
+    return organizations.find((org) => org.ogrn && digitsOnly(org.ogrn) === digits) ?? null;
+  }
+  const name = normalizeOrgName(text);
+  return organizations.find((org) => normalizeOrgName(org.name) === name) ?? null;
+}

@@ -18,6 +18,10 @@ export const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   /** Папка для файлов (сметы, шаблоны, PDF-сертификатов). На сервере — том Docker */
   FILES_DIR: z.string().default('./data/files'),
+  /** Токен DaData для подсказок организаций и адресов. Пусто — подсказок нет, остальное работает */
+  DADATA_TOKEN: z.string().trim().default(''),
+  /** Сколько ждать ответа DaData, мс: дольше — считаем сервис недоступным */
+  DADATA_TIMEOUT_MS: z.coerce.number().int().min(500).max(15_000).default(3000),
 });
 
 export type Env = z.infer<typeof envSchema>;

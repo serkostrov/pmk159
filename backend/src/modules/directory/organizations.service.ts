@@ -136,8 +136,8 @@ export class OrganizationsService {
           await this.prisma.organization.update({
             where: { id: existing.id },
             data: {
+              // Вид не трогаем: в файле его нет (всегда «Иное»), а в справочнике его проставили руками
               name: row.name,
-              kind: row.kind,
               ...(row.inn ? { inn: row.inn } : {}),
               ...(row.ogrn ? { ogrn: row.ogrn } : {}),
               ...(row.address ? { address: row.address } : {}),

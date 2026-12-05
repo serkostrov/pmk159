@@ -1,4 +1,4 @@
-import type { OrganizationDto, OrganizationInput } from '@contracts';
+import type { OrganizationDto, OrganizationInput, PartySuggestion } from '@contracts';
 import { ORGANIZATION_KIND_LABELS, ORGANIZATION_KINDS } from '@contracts';
 import { innError, ogrnError } from '@core';
 import { useState } from 'react';
@@ -10,6 +10,7 @@ import {
   useOrganizationsPage,
   useUpdateOrganization,
 } from '@/entities/organization';
+import { AddressInput, InnLookupButton, PartyNameInput } from '@/features/suggest';
 import { errorMessage } from '@/shared/api/http';
 import { formatDateTime } from '@/shared/lib/format';
 import { useListParams } from '@/shared/lib/use-list-params';
@@ -94,6 +95,16 @@ export function OrganizationsPage() {
     setForm(toForm(row));
     setEditing(row);
   };
+
+  /** Реквизиты из ЕГРЮЛ: наименование, ИНН, ОГРН и адрес. Тип, СРО и телефон не трогаем */
+  const fillFromRegistry = (party: PartySuggestion) =>
+    setForm((prev) => ({
+      ...prev,
+      name: party.name,
+      inn: party.inn ?? prev.inn,
+      ogrn: party.ogrn ?? prev.ogrn,
+      address: party.address ?? prev.address,
+    }));
 
   const submit = () => {
     if (!editing) return;
@@ -323,11 +334,12 @@ export function OrganizationsPage() {
       >
         <Field>
           <FieldLabel htmlFor="org-name">Наименование</FieldLabel>
-          <Input
+          <PartyNameInput
             id="org-name"
             value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            placeholder="ООО «ПМК №159»"
+            onChange={(name) => setForm({ ...form, name })}
+            onPick={fillFromRegistry}
+            placeholder="ООО «ПМК №159» — или начните вводить ИНН"
           />
         </Field>
         <Field>
@@ -369,13 +381,15 @@ export function OrganizationsPage() {
             )}
           </Field>
         </div>
+        <div className="-mt-1 flex justify-end">
+          <InnLookupButton inn={form.inn} ogrn={form.ogrn} onFound={fillFromRegistry} />
+        </div>
         <Field>
           <FieldLabel htmlFor="org-address">Адрес</FieldLabel>
-          <Textarea
+          <AddressInput
             id="org-address"
             value={form.address}
-            onChange={(e) => setForm({ ...form, address: e.target.value })}
-            className="min-h-16"
+            onChange={(address) => setForm({ ...form, address })}
           />
         </Field>
         <Field>

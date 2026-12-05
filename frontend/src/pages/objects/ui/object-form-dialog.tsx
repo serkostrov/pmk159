@@ -1,6 +1,7 @@
 import type { InstitutionType, ObjectDetails, ObjectInput, OrganizationDto } from '@contracts';
 import { INSTITUTION_TYPES } from '@contracts';
 import { useEffect, useState } from 'react';
+import { AddressInput } from '@/features/suggest';
 import { Field, FieldLabel } from '@/shared/ui/field';
 import { FormDialog } from '@/shared/ui/form-dialog';
 import { Input } from '@/shared/ui/input';
@@ -117,10 +118,10 @@ export function ObjectFormDialog({
       </Field>
       <Field>
         <FieldLabel htmlFor="object-address">Адрес</FieldLabel>
-        <Input
+        <AddressInput
           id="object-address"
           value={form.address}
-          onChange={(e) => setForm({ ...form, address: e.target.value })}
+          onChange={(address) => setForm({ ...form, address })}
         />
       </Field>
       <div className="grid gap-3 sm:grid-cols-2">

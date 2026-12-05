@@ -15,6 +15,8 @@ x-backend-env: &backend-env
   APP_TIMEZONE: Europe/Moscow
   DATABASE_URL: postgresql://idmaster:idmaster@postgres:5432/idmaster?schema=public
   FILES_DIR: /data/files
+  # Подсказки DaData: токен из .env в корне репозитория (в git не кладём). Пусто — подсказок нет
+  DADATA_TOKEN: ${DADATA_TOKEN:-}
 
 # Логи контейнеров: не больше 5 файлов по 10 МБ на сервис, иначе со временем займут весь диск
 x-logging: &logging

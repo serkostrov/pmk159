@@ -233,4 +233,89 @@ describe('Справочник объекта и участников (e2e)', ()
       .then((res) => res.body.find((row: { inn: string }) => row.inn === '7707083893'));
     expect(found.address).toContain('стр. 1');
   });
+  it('импорт организаций не сбрасывает вид, проставленный вручную', async () => {
+    const { agent } = await signIn(app);
+    const org = await agent
+      .post('/api/organizations')
+      .send({ name: 'ООО «Вид не трогать»', kind: 'general_contractor', inn: '1603002962' })
+      .expect(201)
+      .then((res) => res.body);
+    await agent
+      .post('/api/organizations/import')
+      .send({
+        rows: [{ name: 'ООО «Вид не трогать»', kind: 'other', inn: '1603002962' }],
+        updateExisting: true,
+      })
+      .expect(201);
+    const after = await agent
+      .get('/api/organizations')
+      .expect(200)
+      .then((res) => res.body.find((row: { id: string }) => row.id === org.id));
+    expect(after.kind).toBe('general_contractor');
+  });
+
+  it('импортирует объекты: участники по ИНН и названию, дубль обновляется без затирания', async () => {
+    const { agent } = await signIn(app);
+    const customer = await agent
+      .post('/api/organizations')
+      .send({ name: 'ГКУ «ГИСУ РТ импорт»', kind: 'customer', inn: '1654006250' })
+      .expect(201)
+      .then((res) => res.body);
+
+    const first = await agent
+      .post('/api/objects/import')
+      .send({
+        rows: [
+          {
+            name: 'Сабинская ЦРБ — импорт',
+            address: 'пгт Богатые Сабы, ул. Тукая, д. 3',
+            institutionType: 'ГКУ',
+            contractNumber: '13',
+            contractDate: '2025-03-31',
+            copies: 4,
+            customer: '1654006250',
+            contractor: 'ООО «Нет в справочнике»',
+          },
+          { name: 'Новомичанский СДК — импорт', customer: 'гку "гису рт импорт"' },
+        ],
+        updateExisting: true,
+      })
+      .expect(201)
+      .then((res) => res.body);
+    expect(first.created).toBe(2);
+    expect(first.errors).toEqual([]);
+    expect(first.warnings).toHaveLength(1);
+    expect(first.warnings[0].message).toContain('Нет в справочнике');
+
+    const list = await agent
+      .get('/api/objects')
+      .expect(200)
+      .then((res) => res.body);
+    const crb = list.find((o: { name: string }) => o.name === 'Сабинская ЦРБ — импорт');
+    const details = await agent
+      .get(`/api/objects/${crb.id}`)
+      .expect(200)
+      .then((res) => res.body);
+    expect(details.customer.id).toBe(customer.id);
+    expect(details.contractDate).toBe('2025-03-31');
+    expect(details.institutionType).toBe('ГКУ');
+
+    // Повтор с тем же наименованием: обновляет, пустые поля ничего не затирают
+    const second = await agent
+      .post('/api/objects/import')
+      .send({
+        rows: [{ name: 'сабинская црб — импорт', contractNumber: '14' }],
+        updateExisting: true,
+      })
+      .expect(201)
+      .then((res) => res.body);
+    expect(second).toMatchObject({ created: 0, updated: 1 });
+    const updated = await agent
+      .get(`/api/objects/${crb.id}`)
+      .expect(200)
+      .then((res) => res.body);
+    expect(updated.contractNumber).toBe('14');
+    expect(updated.address).toContain('Тукая');
+    expect(updated.customer.id).toBe(customer.id);
+  });
 });

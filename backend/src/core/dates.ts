@@ -184,3 +184,30 @@ export function maxDate(dates: (string | null | undefined)[]): string | null {
   const list = dates.filter((d): d is string => Boolean(d));
   return list.length ? (list.sort().at(-1) ?? null) : null;
 }
+
+/**
+ * Дата из ячейки Excel → `YYYY-MM-DD`. Понимает `ДД.ММ.ГГГГ`, `ДД.ММ.ГГ`, ISO,
+ * американский вид SheetJS `M/D/YY` и число-дату Excel. Не дата — null.
+ */
+export function parseCellDate(value: string | number | null | undefined): string | null {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value === 'number') {
+    // Число-дата Excel: дни от 30.12.1899 (с учётом ошибки Excel про 1900 год)
+    if (value < 1 || value > 100_000) return null;
+    const ms = Date.UTC(1899, 11, 30) + Math.round(value) * 86_400_000;
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+  const text = value.trim().replace(/\s*г\.?$/i, '');
+  const year = (y: string) => (y.length === 2 ? `20${y}` : y);
+  const ru = text.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/);
+  if (ru) return valid(`${year(ru[3])}-${ru[2].padStart(2, '0')}-${ru[1].padStart(2, '0')}`);
+  const us = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/);
+  if (us) return valid(`${year(us[3])}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}`);
+  const iso = text.match(/^(\d{4}-\d{2}-\d{2})/);
+  return iso ? valid(iso[1]) : null;
+}
+
+function valid(iso: string): string | null {
+  const date = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : null;
+}

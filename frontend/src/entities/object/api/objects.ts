@@ -3,8 +3,10 @@ import type {
   ObjectInput,
   ObjectListItem,
   ObjectRepresentativesUpdate,
+  ObjectsImport,
+  ObjectsImportResult,
 } from '@contracts';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
 import { type PagedParams, usePagedQuery } from '@/shared/api/paged';
 
@@ -54,4 +56,13 @@ export function useSetObjectRepresentatives() {
 /** Страница списка с поиском, сортировкой и фильтрами (параметры — из useListParams). */
 export function useObjectsPage(query: PagedParams) {
   return usePagedQuery<ObjectListItem>(objectsKey, '/objects/page', query);
+}
+
+export function useImportObjects() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ObjectsImport) =>
+      http<ObjectsImportResult>('/objects/import', { method: 'POST', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: objectsKey }),
+  });
 }

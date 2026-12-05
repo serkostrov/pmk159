@@ -1,6 +1,6 @@
 import type { ObjectInput } from '@contracts';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useCreateObject, useObjectsPage } from '@/entities/object';
 import { useOrganizations } from '@/entities/organization';
@@ -11,7 +11,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent } from '@/shared/ui/card';
 import { DataList } from '@/shared/ui/data-list';
-import { Building2, Plus } from '@/shared/ui/icons';
+import { Building2, Plus, Upload } from '@/shared/ui/icons';
 import { FilterSelect, ListToolbar, NothingFound } from '@/shared/ui/list-toolbar';
 import { ListSkeleton } from '@/shared/ui/skeletons';
 import { ObjectFormDialog } from './object-form-dialog';
@@ -51,6 +51,12 @@ export function ObjectsPage() {
             Шапка АОСР, договор и участники. К объекту привязываются сметы и КС-2.
           </p>
         </div>
+        <Button variant="outline" asChild>
+          <Link to="/objects/import">
+            <Upload />
+            Импорт из Excel
+          </Link>
+        </Button>
         <Button onClick={() => setCreating(true)}>
           <Plus />
           Новый объект
@@ -115,6 +121,12 @@ export function ObjectsPage() {
                       Заведите карточку объекта, чтобы акты получили шапку и даты.
                     </div>
                   </div>
+                  <Button variant="outline" asChild>
+                    <Link to="/objects/import">
+                      <Upload />
+                      Импорт из Excel
+                    </Link>
+                  </Button>
                   <Button onClick={() => setCreating(true)}>
                     <Plus />
                     Новый объект

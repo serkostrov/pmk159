@@ -4,7 +4,7 @@ import type {
   OrganizationsImport,
   OrganizationsImportResult,
 } from '@contracts';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
 import { type PagedParams, usePagedQuery } from '@/shared/api/paged';
 
@@ -38,9 +38,12 @@ export function useDeleteOrganization() {
 }
 
 export function useImportOrganizations() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: OrganizationsImport) =>
       http<OrganizationsImportResult>('/organizations/import', { method: 'POST', body }),
+    // Список справочника нужен экрану импорта для поиска дублей — обновляем сразу
+    onSuccess: () => qc.invalidateQueries({ queryKey: organizationsKey }),
   });
 }
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { digitsOnly, innError, isValidInn, isValidOgrn, ogrnError } from './requisites.js';
+import {
+  digitsOnly,
+  innError,
+  isValidInn,
+  isValidOgrn,
+  matchOrganization,
+  ogrnError,
+} from './requisites.js';
 
 describe('ИНН', () => {
   it('принимает ИНН юрлица и ИП', () => {
@@ -45,5 +52,26 @@ describe('ОГРН', () => {
   it('не принимает ОГРН неверной длины', () => {
     expect(isValidOgrn('102770000001')).toBe(false);
     expect(ogrnError('')).toBeNull();
+  });
+});
+
+describe('matchOrganization', () => {
+  const orgs = [
+    { id: '1', name: 'ООО «Стройсервис»', inn: '1603002962', ogrn: '1021605355881' },
+    { id: '2', name: 'ГКУ «ГИСУ РТ»', inn: '1654006250', ogrn: null },
+  ];
+
+  it('находит по ИНН, ОГРН и названию без учёта кавычек и регистра', () => {
+    expect(matchOrganization('1603002962', orgs)?.id).toBe('1');
+    expect(matchOrganization('1021605355881', orgs)?.id).toBe('1');
+    expect(matchOrganization('ооо "стройсервис"', orgs)?.id).toBe('1');
+    expect(matchOrganization(' ГКУ  «ГИСУ РТ» ', orgs)?.id).toBe('2');
+  });
+
+  it('не находит — null, пусто — null', () => {
+    expect(matchOrganization('7700000000', orgs)).toBeNull();
+    expect(matchOrganization('ООО «Портал»', orgs)).toBeNull();
+    expect(matchOrganization('', orgs)).toBeNull();
+    expect(matchOrganization(null, orgs)).toBeNull();
   });
 });

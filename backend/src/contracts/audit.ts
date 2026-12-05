@@ -51,6 +51,7 @@ export const AUDIT_ACTIONS = {
   'organization.import': { label: 'Импорт организаций', entity: 'organization' },
 
   'object.create': { label: 'Создан объект', entity: 'object' },
+  'object.import': { label: 'Импорт объектов', entity: 'object' },
   'object.update': { label: 'Изменён объект', entity: 'object' },
   'object.delete': { label: 'Удалён объект', entity: 'object' },
   'object.representatives': { label: 'Изменены представители объекта', entity: 'object' },

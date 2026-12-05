@@ -21,6 +21,7 @@ const ProfilesPage = page(() => import('@/pages/profiles'), 'ProfilesPage');
 const RulesPage = page(() => import('@/pages/rules'), 'RulesPage');
 const ObjectsPage = page(() => import('@/pages/objects'), 'ObjectsPage');
 const ObjectPage = page(() => import('@/pages/objects'), 'ObjectPage');
+const ObjectsImportPage = page(() => import('@/pages/objects'), 'ObjectsImportPage');
 const OrganizationsPage = page(() => import('@/pages/organizations'), 'OrganizationsPage');
 const OrganizationsImportPage = page(
   () => import('@/pages/organizations'),
@@ -122,6 +123,14 @@ export const router = createBrowserRouter([
             element: (
               <Lazy>
                 <ObjectsPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'objects/import',
+            element: (
+              <Lazy>
+                <ObjectsImportPage />
               </Lazy>
             ),
           },

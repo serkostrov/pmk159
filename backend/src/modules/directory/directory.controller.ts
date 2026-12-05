@@ -17,11 +17,13 @@ import {
   idSchema,
   type ObjectDetails,
   type ObjectListItem,
+  type ObjectsImportResult,
   type OrganizationDto,
   type OrganizationsImportResult,
   objectInputSchema,
   objectListQuerySchema,
   objectRepresentativesSchema,
+  objectsImportSchema,
   organizationInputSchema,
   organizationListQuerySchema,
   organizationsImportSchema,
@@ -112,6 +114,14 @@ export class ObjectsController {
   @Get(':id')
   get(@Param('id', { schema: idSchema }) id: string): Promise<ObjectDetails> {
     return this.objects.get(id);
+  }
+
+  @Audit('object.import')
+  @Post('import')
+  import(
+    @Body({ schema: objectsImportSchema }) body: z.output<typeof objectsImportSchema>,
+  ): Promise<ObjectsImportResult> {
+    return this.objects.import(body);
   }
 
   @Audit('object.create')
