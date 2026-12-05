@@ -6,6 +6,7 @@ import { ActStatusBadge, useActMarks, useActPreview, useActs, useExportAct } fro
 import { useImport } from '@/entities/import';
 import { ActEditor } from '@/features/act-editor';
 import { DocxPreview, type DocxPreviewHandle } from '@/features/act-export';
+import { ObjectBindingBanner } from '@/features/object-binding';
 import { errorMessage, saveFile } from '@/shared/api/http';
 import { formatDateTime } from '@/shared/lib/format';
 import { cn } from '@/shared/lib/utils';
@@ -289,6 +290,8 @@ export function ActPage() {
           </Button>
         </div>
       </div>
+
+      {detail.data && <ObjectBindingBanner detail={detail.data} />}
 
       {/* Узкий экран: документ и поля по очереди; с lg — рядом */}
       <Tabs

@@ -8,6 +8,7 @@ import type {
   RowOverrides,
   SheetAnalysis,
 } from '@core';
+import type { ReactNode } from 'react';
 import { Badge } from '@/shared/ui/badge';
 import { FileSpreadsheet } from '@/shared/ui/icons';
 import { SimpleSelect } from '@/shared/ui/simple-select';
@@ -36,6 +37,8 @@ type Props = {
   onHeaderChange: (header: HeaderInfo) => void;
   onRowKindChange: (row: number, kind: RowKind) => void;
   onApplyKindToSimilar: (row: number) => void;
+  /** Выбор объекта — показывается в итоге разметки над кнопками сохранения */
+  objectSlot?: ReactNode;
 };
 
 /** Экран разметки: сетка листа слева, живой итог справа. */
@@ -61,6 +64,7 @@ export function ImportMarkup({
   onHeaderChange,
   onRowKindChange,
   onApplyKindToSimilar,
+  objectSlot,
 }: Props) {
   return (
     <div className="space-y-3">
@@ -111,6 +115,7 @@ export function ImportMarkup({
           onSaveProfile={onSaveProfile}
           savingProfile={savingProfile}
           onReplaceFile={onReplaceFile}
+          objectSlot={objectSlot}
         />
       </div>
     </div>

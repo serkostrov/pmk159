@@ -55,7 +55,8 @@ const ready = existsSync(KS2_FILE) && existsSync(AUTOFILL_FILE);
 const data = ready ? load() : null;
 
 describe.skipIf(!ready)('Акты по КС-2 Новомичанский СДК (файл заказчика)', () => {
-  const { acts, unlinked } = data as { acts: WorkAct[]; unlinked: number };
+  // Тело describe выполняется и при skipIf: без файла заказчика (в Docker) — пустые данные
+  const { acts, unlinked } = data ?? { acts: [] as WorkAct[], unlinked: 0 };
 
   it('42 акта, как в прототипе; ни одного материала без работы', () => {
     expect(acts).toHaveLength(42);
@@ -112,7 +113,7 @@ describe.skipIf(!ready)('Акты по КС-2 Новомичанский СДК 
   });
 
   describe('сверка с «Копией автозаполнения»', () => {
-    const rows = readAutofill();
+    const rows = ready ? readAutofill() : [];
     const matched = matchActs(acts, rows);
     const matches = acts.map((act, a) => ({
       act,

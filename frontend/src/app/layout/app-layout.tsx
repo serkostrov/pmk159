@@ -31,8 +31,8 @@ const NAV: NavGroup[] = [
   {
     title: 'Работа',
     items: [
-      { to: '/', label: 'Импорты', icon: UploadFile },
       { to: '/objects', label: 'Объекты', icon: Building2 },
+      { to: '/', label: 'Импорты', icon: UploadFile },
     ],
   },
   {

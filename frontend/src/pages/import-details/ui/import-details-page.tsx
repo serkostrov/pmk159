@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { ImportKindBadge, useDeleteImport, useImport, useSetImportObject } from '@/entities/import';
 import { useObjects } from '@/entities/object';
+import { ObjectBindingBanner } from '@/features/object-binding';
 import { apiUrl, download, errorMessage } from '@/shared/api/http';
 import { formatDate, formatDateTime, formatMoney, plural } from '@/shared/lib/format';
 import {
@@ -130,6 +131,8 @@ export function ImportDetailsPage() {
           </AlertDialogContent>
         </AlertDialog>
       </div>
+
+      <ObjectBindingBanner detail={data} />
 
       <Card>
         <CardContent className="flex flex-wrap items-center gap-3 py-3">

@@ -50,6 +50,20 @@ const sanitize = (value: string) =>
     .trim()
     .slice(0, 80);
 
+/** «СРО: …», если в тексте СРО ещё не назван — иначе выходило «СРО: СРО: …». */
+const sroText = (sro: string | null) => {
+  const text = sro?.trim();
+  if (!text) return '';
+  return /^(а?сро(?=[\s:.,«"]|$)|саморегулир)/i.test(text) ? text : `СРО: ${text}`;
+};
+
+/** Телефон как в шаблоне заказчика: «тел./факс (843) …», если подписи ещё нет. */
+const phoneText = (phone: string | null) => {
+  const text = phone?.trim();
+  if (!text) return '';
+  return /[а-яa-z]/i.test(text) ? text : `тел./факс ${text}`;
+};
+
 const orgText = (org: Organization | null, institutionType?: string | null) => {
   if (!org) return '';
   const name =
@@ -61,8 +75,8 @@ const orgText = (org: Organization | null, institutionType?: string | null) => {
     org.inn ? `ИНН ${org.inn}` : '',
     org.ogrn ? `ОГРН ${org.ogrn}` : '',
     org.address ?? '',
-    org.sro ? `СРО: ${org.sro}` : '',
-    org.phone ?? '',
+    sroText(org.sro),
+    phoneText(org.phone),
   ]
     .filter(Boolean)
     .join(', ');
@@ -192,6 +206,8 @@ export class ExportService {
       : '';
 
     return {
+      // Наименование и адрес одной строкой: без объекта — пусто, без висящей запятой
+      objectLine: [object?.name, object?.address].filter(Boolean).join(', '),
       objectName: object?.name ?? '',
       objectAddress: object?.address ?? '',
       customerOrganization: orgText(object?.customer ?? null, object?.institutionType),

@@ -25,6 +25,7 @@ export const MERGE_FIELD_TAGS: Record<string, string> = {
   последующая_работа: 'subsequent',
   объект: 'objectName',
   адрес_объекта: 'objectAddress',
+  объект_и_адрес: 'objectLine',
   застройщик: 'customerOrganization',
   генподрядчик: 'builderOrganization',
   исполнитель: 'contractorOrganization',
@@ -45,6 +46,7 @@ export const MERGE_FIELD_TAGS: Record<string, string> = {
 };
 
 export const TEMPLATE_TAGS = [
+  'objectLine',
   'objectName',
   'objectAddress',
   'customerOrganization',
@@ -79,6 +81,7 @@ export const TEMPLATE_TAGS = [
 export type TemplateTag = (typeof TEMPLATE_TAGS)[number];
 
 export const TAG_LABELS: Record<TemplateTag, string> = {
+  objectLine: 'Объект и адрес',
   objectName: 'Объект',
   objectAddress: 'Адрес объекта',
   customerOrganization: 'Застройщик',

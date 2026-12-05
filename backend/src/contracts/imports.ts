@@ -79,6 +79,8 @@ export const importPayloadSchema = z.object({
   rowOverrides: rowOverridesSchema.optional(),
   /** Профиль, из которого взята разметка, — для истории импорта */
   profileId: idSchema.optional(),
+  /** Объект, к которому сразу привязать КС-2: из карточки берутся шапка актов и дата договора */
+  objectId: idSchema.optional(),
 });
 export type ImportPayload = z.infer<typeof importPayloadSchema>;
 

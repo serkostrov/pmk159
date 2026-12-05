@@ -44,6 +44,7 @@ describe('Импорт сметы / КС-2 и профили разметки (e
     const rows = await prisma.import.findMany({ select: { fileKey: true } });
     await prisma.import.deleteMany();
     await prisma.importProfile.deleteMany();
+    await prisma.constructionObject.deleteMany({ where: { name: 'Объект для загрузки КС-2' } });
     await Promise.all(rows.map((r) => files.remove(r.fileKey).catch(() => undefined)));
     await app.close();
   });
@@ -174,5 +175,38 @@ describe('Импорт сметы / КС-2 и профили разметки (e
     await agent.get(`/api/imports/${body.id}`).expect(404);
     const list = await agent.get('/api/imports').expect(200);
     expect(list.body.map((i: { id: string }) => i.id)).not.toContain(body.id);
+  });
+
+  it('привязывает к объекту прямо при загрузке, неизвестный объект — 400', async () => {
+    const { agent } = await signIn(app);
+    const object = await agent
+      .post('/api/objects')
+      .send({ name: 'Объект для загрузки КС-2', copies: 4 })
+      .expect(201);
+    const bound = await agent
+      .post('/api/imports')
+      .field('payload', JSON.stringify({ sheetName: 'Смета', objectId: object.body.id }))
+      .attach('file', workbookBuffer(), 'smeta.xlsx')
+      .expect(201);
+    expect(bound.body.objectId).toBe(object.body.id);
+
+    // Акты, построенные из импорта, получают тот же объект
+    const acts = await agent.get(`/api/imports/${bound.body.id}/acts`).expect(200);
+    expect(acts.body.length).toBeGreaterThan(0);
+    expect(acts.body.every((a: { objectId: string | null }) => a.objectId === object.body.id)).toBe(
+      true,
+    );
+
+    const before = (await agent.get('/api/imports').expect(200)).body.length;
+    const missing = await agent
+      .post('/api/imports')
+      .field(
+        'payload',
+        JSON.stringify({ sheetName: 'Смета', objectId: '00000000-0000-4000-8000-000000000000' }),
+      )
+      .attach('file', workbookBuffer(), 'smeta.xlsx')
+      .expect(400);
+    expect(missing.body.message).toMatch(/Объект не найден/);
+    expect((await agent.get('/api/imports').expect(200)).body).toHaveLength(before);
   });
 });

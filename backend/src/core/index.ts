@@ -13,6 +13,7 @@ export * from './grid.js';
 export * from './header.js';
 export * from './journal.js';
 export * from './merge-excel.js';
+export * from './object-match.js';
 export * from './profile.js';
 export * from './quality.js';
 export * from './reference.js';

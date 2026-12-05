@@ -16,15 +16,18 @@ import {
   rulesFromOverrides,
   type SheetAnalysis,
   shiftHeader,
+  suggestObject,
   type Workbook,
 } from '@core';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { useSaveImport } from '@/entities/import';
 import { findProfile, useProfiles, useSaveProfile } from '@/entities/import-profile';
+import { useObjects } from '@/entities/object';
 import { FileDropzone } from '@/features/import-file';
 import { ImportMarkup } from '@/features/import-markup';
+import { ObjectPicker } from '@/features/object-binding';
 import { errorMessage } from '@/shared/api/http';
 import { formatMoney } from '@/shared/lib/format';
 import { Badge } from '@/shared/ui/badge';
@@ -67,6 +70,13 @@ export function ImportNewPage() {
   const [profileDialog, setProfileDialog] = useState(false);
   const [profileName, setProfileName] = useState('');
 
+  // Пришли из карточки объекта — он выбран заранее; иначе подсказываем по шапке файла
+  const [searchParams] = useSearchParams();
+  const presetObjectId = searchParams.get('objectId');
+  const objects = useObjects();
+  // undefined — пользователь не выбирал: берём объект из адреса или подсказку
+  const [objectChoice, setObjectChoice] = useState<string | null | undefined>(undefined);
+
   const grid = useMemo<Grid | null>(
     () => loaded?.workbook.sheets.find((s) => s.sheet === loaded.sheetName) ?? null,
     [loaded],
@@ -95,6 +105,20 @@ export function ImportNewPage() {
     }
     return out;
   }, [base, effectiveMapping]);
+
+  const objectList = objects.data ?? [];
+  const suggestedObject = useMemo(
+    () =>
+      loaded ? suggestObject([analysis?.meta.object, loaded.file.name], objects.data ?? []) : null,
+    [analysis?.meta.object, loaded, objects.data],
+  );
+  const presetObject = objectList.find((object) => object.id === presetObjectId) ?? null;
+  const autoObjectId = presetObject?.id ?? suggestedObject?.id ?? null;
+  const chosenObjectId = objectChoice === undefined ? autoObjectId : objectChoice;
+  // Объект могли удалить, пока экран открыт, — не отправляем несуществующий
+  const objectId = objectList.some((object) => object.id === chosenObjectId)
+    ? chosenObjectId
+    : null;
 
   const fileKey = loaded ? `${loaded.file.name}:${loaded.file.size}:${loaded.sheetName}` : null;
 
@@ -146,6 +170,8 @@ export function ImportNewPage() {
   const replaceFile = () => {
     setLoaded(null);
     resetMarkup();
+    // У нового файла своя шапка — подсказку объекта считаем заново
+    setObjectChoice(undefined);
   };
 
   const changeSheet = (sheetName: string) => {
@@ -207,6 +233,7 @@ export function ImportNewPage() {
       mapping: effectiveMapping,
       rowOverrides: Object.keys(rowOverrides).length ? toDtoRows(rowOverrides) : undefined,
       profileId: profile?.id,
+      objectId: objectId ?? undefined,
     };
     saveImport.mutate(
       { file: loaded.file, payload },
@@ -259,6 +286,14 @@ export function ImportNewPage() {
           <p className="text-sm text-muted-foreground">
             Файл разбирается здесь же, в браузере: проверьте колонки и строки до сохранения.
           </p>
+          {presetObject && (
+            <p className="mt-1 text-sm">
+              Объект:{' '}
+              <Link to={`/objects/${presetObject.id}`} className="font-medium hover:underline">
+                {presetObject.name}
+              </Link>
+            </p>
+          )}
         </div>
         {analysis && (
           <Badge variant="outline">
@@ -328,6 +363,17 @@ export function ImportNewPage() {
             onHeaderChange={changeHeader}
             onRowKindChange={changeRowKind}
             onApplyKindToSimilar={applyToSimilar}
+            objectSlot={
+              <ObjectPicker
+                objects={objectList}
+                value={objectId}
+                onChange={setObjectChoice}
+                suggested={suggestedObject}
+                auto={objectChoice === undefined && !presetObject && objectId !== null}
+                fileObject={analysis?.meta.object ?? null}
+                loading={objects.isPending}
+              />
+            }
           />
         )
       )}

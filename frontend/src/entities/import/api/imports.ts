@@ -1,5 +1,5 @@
 import type { ImportDetails, ImportListItem, ImportPayload } from '@contracts';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '@/shared/api/http';
 import { type PagedParams, usePagedQuery } from '@/shared/api/paged';
 
@@ -36,9 +36,12 @@ export function useSaveImport() {
 
 /** Привязка импорта к объекту: из карточки берутся шапка и дата договора. */
 export function useSetImportObject() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, objectId }: { id: string; objectId: string | null }) =>
       http<ImportDetails>(`/imports/${id}/object`, { method: 'PATCH', body: { objectId } }),
+    // От объекта зависят импорт, акты, предпросмотр, журнал и реестр — обновляем всё
+    onSuccess: () => qc.invalidateQueries(),
   });
 }
 

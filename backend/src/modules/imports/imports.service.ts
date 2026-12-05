@@ -205,6 +205,13 @@ export class ImportsService {
       });
       if (!profile) throw new BadRequestException('Профиль разметки не найден');
     }
+    if (payload.objectId) {
+      const object = await this.prisma.constructionObject.findUnique({
+        where: { id: payload.objectId },
+        select: { id: true },
+      });
+      if (!object) throw new BadRequestException('Объект не найден');
+    }
 
     const fileKey = await this.files.save('imports', file.buffer);
     try {
@@ -233,6 +240,7 @@ export class ImportsService {
           totalLabel: analysis.checks.totalMatch?.label ?? null,
           totalValue: analysis.checks.totalMatch?.value ?? null,
           profileId: payload.profileId ?? null,
+          objectId: payload.objectId ?? null,
           positions: {
             create: analysis.positions.map((p) => positionRow(p as ImportedPositionDto)),
           },

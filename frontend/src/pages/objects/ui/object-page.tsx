@@ -320,16 +320,23 @@ export function ObjectPage() {
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row flex-wrap items-center gap-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <FileSpreadsheet className="size-4" />
             Импорты объекта
           </CardTitle>
+          <Button size="sm" className="ml-auto" asChild>
+            {/* Экран загрузки откроется с этим объектом: шапка актов и дата договора — сразу */}
+            <Link to={`/imports/new?objectId=${data.id}`}>
+              <Plus />
+              Загрузить КС-2
+            </Link>
+          </Button>
         </CardHeader>
         <CardContent>
           {data.imports.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Импорты не привязаны. Откройте смету или КС-2 и выберите объект на его странице.
+              Импортов пока нет. Загрузите КС-2 или смету — они сразу привяжутся к этому объекту.
             </p>
           ) : (
             <div className="space-y-2">

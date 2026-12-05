@@ -17,6 +17,8 @@ type Props = {
   onSaveProfile: () => void;
   savingProfile: boolean;
   onReplaceFile: () => void;
+  /** Блок над кнопками сохранения — выбор объекта для КС-2 */
+  objectSlot?: ReactNode;
 };
 
 const roleNames = (roles: string[]) =>
@@ -32,6 +34,7 @@ export function MarkupSummary({
   onSaveProfile,
   savingProfile,
   onReplaceFile,
+  objectSlot,
 }: Props) {
   if (!analysis) {
     return (
@@ -144,9 +147,11 @@ export function MarkupSummary({
               </span>
             </div>
           )}
-          {analysis.meta.object && <div>Объект: {analysis.meta.object}</div>}
+          {!objectSlot && analysis.meta.object && <div>Объект: {analysis.meta.object}</div>}
           {analysis.meta.title && <div>Документ: {analysis.meta.title}</div>}
         </div>
+
+        {objectSlot}
 
         <div className="flex flex-col gap-2 border-t pt-3">
           <Button onClick={onSave} disabled={!canSave || saving}>
