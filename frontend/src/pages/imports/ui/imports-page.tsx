@@ -138,6 +138,21 @@ export function ImportsPage() {
               ),
             },
             {
+              key: 'object',
+              header: 'Объект',
+              className: 'max-w-64',
+              cell: (row) =>
+                row.objectName ? (
+                  <div className="line-clamp-2 break-words" title={row.objectName}>
+                    {row.objectName}
+                  </div>
+                ) : (
+                  <Badge variant="warning" title="Без объекта в актах не будет шапки и подписей">
+                    Не привязан
+                  </Badge>
+                ),
+            },
+            {
               key: 'kind',
               header: 'Тип',
               mobile: 'aside',
@@ -174,20 +189,6 @@ export function ImportsPage() {
                 ) : (
                   <Badge variant="destructive">Не сходится</Badge>
                 ),
-            },
-            {
-              key: 'sheet',
-              header: 'Лист',
-              mobile: 'hidden',
-              cell: (row) => <span className="text-muted-foreground">{row.sheetName}</span>,
-            },
-            {
-              key: 'profile',
-              header: 'Профиль',
-              mobile: 'hidden',
-              cell: (row) => (
-                <span className="text-muted-foreground">{row.profile?.name ?? '—'}</span>
-              ),
             },
           ]}
         />
