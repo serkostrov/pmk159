@@ -46,6 +46,12 @@ const detect = (grid: Grid) => {
   return { headerRow: 1, mapping: {} as Mapping };
 };
 
+/** Текущий квартал в формате `2026-Q4`: так кварталы правильно сортируются на сервере. */
+const currentQuarter = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-Q${Math.floor(now.getMonth() / 3) + 1}`;
+};
+
 /** Импорт квартала «Трансмет» через ту же разметку колонок, что у смет. */
 export function ReferenceImportPage() {
   const [q, setQ] = useState('');
@@ -58,7 +64,7 @@ export function ReferenceImportPage() {
   } | null>(null);
   const [headerRow, setHeaderRow] = useState(1);
   const [mapping, setMapping] = useState<Mapping>({});
-  const [quarter, setQuarter] = useState('2025-Q3');
+  const [quarter, setQuarter] = useState(currentQuarter);
 
   const grid = useMemo(
     () => loaded?.workbook.sheets.find((sheet) => sheet.sheet === loaded.sheetName) ?? null,

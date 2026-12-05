@@ -32,7 +32,7 @@ const NAV: NavGroup[] = [
     title: 'Работа',
     items: [
       { to: '/objects', label: 'Объекты', icon: Building2 },
-      { to: '/', label: 'Импорты', icon: UploadFile },
+      { to: '/imports', label: 'Импорты', icon: UploadFile },
     ],
   },
   {
@@ -93,7 +93,7 @@ export function AppLayout() {
           )}
         >
           <Link
-            to="/"
+            to="/objects"
             aria-label="На главную"
             className="rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
@@ -148,7 +148,7 @@ export function AppLayout() {
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex shrink-0 items-center gap-1 border-b bg-sidebar px-4 py-2 md:hidden">
-          <Link to="/" aria-label="На главную" className="mr-auto rounded-md">
+          <Link to="/objects" aria-label="На главную" className="mr-auto rounded-md">
             <Logo size={44} />
           </Link>
           <ThemeToggle />
@@ -220,11 +220,8 @@ function NavGroups({
             </div>
           )}
           {group.items.map(({ to, label, icon: Icon }) => {
-            // «Импорты» активен и внутри импорта, и на странице акта
-            const isActive =
-              to === '/'
-                ? pathname === '/' || pathname.startsWith('/imports/')
-                : pathname === to || pathname.startsWith(`${to}/`);
+            // Раздел активен и на вложенных страницах: «Импорты» — внутри импорта и на акте
+            const isActive = pathname === to || pathname.startsWith(`${to}/`);
             const link = (
               <Link
                 key={to}

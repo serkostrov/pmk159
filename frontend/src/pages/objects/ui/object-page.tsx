@@ -13,7 +13,7 @@ import {
 import { useOrganizations } from '@/entities/organization';
 import { useRepresentatives } from '@/entities/representative';
 import { errorMessage } from '@/shared/api/http';
-import { formatDate } from '@/shared/lib/format';
+import { formatDate, plural } from '@/shared/lib/format';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -349,7 +349,8 @@ export function ObjectPage() {
                 >
                   <span className="min-w-0 truncate">{item.fileName}</span>
                   <span className="text-xs text-muted-foreground">
-                    {item.actsCount} актов · {formatDate(item.createdAt)}
+                    {item.actsCount} {plural(item.actsCount, 'акт', 'акта', 'актов')} ·{' '}
+                    {formatDate(item.createdAt)}
                   </span>
                 </Link>
               ))}

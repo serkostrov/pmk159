@@ -70,8 +70,10 @@ export const router = createBrowserRouter([
         // Ошибка внутри страницы не роняет меню: показываем её в области контента
         errorElement: <ErrorPage />,
         children: [
+          // Главная — объекты: с них начинается работа (шапка, участники, загрузка КС-2)
+          { index: true, element: <Navigate to="/objects" replace /> },
           {
-            index: true,
+            path: 'imports',
             element: (
               <Lazy>
                 <ImportsPage />

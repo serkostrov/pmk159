@@ -55,7 +55,7 @@ export function ImportDetailsPage() {
         text={errorMessage(detail.error)}
         actions={
           <Button asChild>
-            <Link to="/">К импортам</Link>
+            <Link to="/imports">К импортам</Link>
           </Button>
         }
       />
@@ -77,7 +77,7 @@ export function ImportDetailsPage() {
     remove.mutate(data.id, {
       onSuccess: () => {
         toast.success('Импорт удалён');
-        navigate('/');
+        navigate('/imports');
       },
       onError: (error) => toast.error(errorMessage(error)),
     });
@@ -88,7 +88,7 @@ export function ImportDetailsPage() {
       <div className="flex flex-wrap items-start gap-2">
         <div className="mr-auto min-w-0">
           <Button variant="ghost" size="sm" asChild className="-ml-2 mb-1">
-            <Link to="/">
+            <Link to="/imports">
               <ArrowLeft />
               Импорты
             </Link>

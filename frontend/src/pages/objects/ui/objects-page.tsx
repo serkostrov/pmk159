@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { useCreateObject, useObjectsPage } from '@/entities/object';
 import { useOrganizations } from '@/entities/organization';
 import { errorMessage } from '@/shared/api/http';
-import { formatDate } from '@/shared/lib/format';
+import { formatDate, plural } from '@/shared/lib/format';
 import { useListParams } from '@/shared/lib/use-list-params';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -182,7 +182,7 @@ export function ObjectsPage() {
                     {row.importsCount} имп.
                   </Badge>
                   <Badge variant={row.actsCount ? 'success' : 'secondary'}>
-                    {row.actsCount} актов
+                    {row.actsCount} {plural(row.actsCount, 'акт', 'акта', 'актов')}
                   </Badge>
                 </div>
               ),

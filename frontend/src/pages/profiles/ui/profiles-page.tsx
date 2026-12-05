@@ -91,7 +91,7 @@ export function ProfilesPage() {
           </p>
         </div>
         <Button variant="outline" asChild>
-          <Link to="/">К импортам</Link>
+          <Link to="/imports">К импортам</Link>
         </Button>
         <Button asChild>
           <Link to="/imports/new">

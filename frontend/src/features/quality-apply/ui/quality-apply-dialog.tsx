@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { useApplyQuality, useImportQuality } from '@/entities/quality';
 import { errorMessage } from '@/shared/api/http';
+import { plural } from '@/shared/lib/format';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import {
@@ -83,7 +84,7 @@ export function QualityApplyDialog({ importId, open, onOpenChange }: Props) {
                   <div className="min-w-0">
                     <div className="text-sm font-medium">{material.name}</div>
                     <div className="text-xs text-muted-foreground">
-                      в {material.actsCount} актах
+                      в {material.actsCount} {plural(material.actsCount, 'акте', 'актах', 'актах')}
                       {material.exportedCount > 0 &&
                         `, выгружено ${material.exportedCount} — пропустятся`}
                     </div>

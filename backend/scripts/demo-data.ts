@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import * as XLSX from 'xlsx';
-import { isValidInn, isValidOgrn } from '../src/core/requisites.js';
+import { DEMO_ORGS, demoOrgByKey } from './demo-world.js';
 
 const API = process.env.DEMO_API ?? 'http://localhost:3002';
 const EMAIL = process.env.DEMO_EMAIL ?? 'demo@idmaster.local';
@@ -33,21 +33,6 @@ async function call<T = { id: string }>(method: string, path: string, body?: unk
   if (!res.ok) throw new Error(`${method} ${path} → ${res.status}: ${text}`);
   return (text ? JSON.parse(text) : undefined) as T;
 }
-
-/** Детерминированные «случайные» цифры: одинаковые реквизиты при каждом запуске. */
-let seed = 159;
-const digit = () => {
-  seed = (seed * 1103515245 + 12345) % 2 ** 31;
-  return seed % 10;
-};
-const fake = (length: number, valid: (v: string) => boolean) => {
-  for (;;) {
-    const value = String(1 + digit()) + Array.from({ length: length - 1 }, digit).join('');
-    if (valid(value)) return value;
-  }
-};
-const inn = () => fake(10, isValidInn);
-const ogrn = () => fake(13, isValidOgrn);
 
 const isoDays = (days: number) => {
   const d = new Date();
@@ -114,7 +99,7 @@ const KS2_ROWS: Row[] = [
   W('ФСБЦ-06.2.02.01-0047', 'Плиты керамогранитные противоскользящие 300×300 мм', 'м2', 29.4, 1280),
   ['Стены'],
   W('ГЭСН26-01-041-01', 'Утепление фасадов плитами из минеральной ваты', '1 м3', 18, 3210),
-  W('ФСБЦ-12.2.05.04-0031', 'Плиты минераловатные фасадные плотностью 135 кг/м3', 'м3', 18.9, 7480),
+  W('ФСБЦ-12.2.05.04-0031', 'Плиты минераловатные фасадные «ТеплоФас 135»', 'м3', 18.9, 7480),
   W(
     'ГЭСН15-01-090-01',
     'Устройство вентилируемого фасада с облицовкой керамогранитом',
@@ -153,7 +138,7 @@ const KS2_ROWS: Row[] = [
   W('ФСБЦ-21.1.06.10-0402', 'Кабель силовой ВВГнг(А)-LS 3×2,5', '1000 м', 0.46, 98400),
   W('ГЭСНм08-03-591-01', 'Установка светильников светодиодных потолочных', '100 шт', 0.24, 48200),
   W('ФСБЦ-62.4.03.01-0012', 'Светильник светодиодный 36 Вт IP40', 'шт', 24, 2150),
-  W('ФСБЦ-01.7.11.07-0034', 'Круги отрезные по металлу 125 мм', 'шт', 10, 85),
+  W('ФСБЦ-01.7.11.07-0034', 'Круг отрезной по металлу 125 мм', 'шт', 10, 85),
 ];
 
 /** Сумма по позициям — только числовые ячейки стоимости, без строки заголовка. */
@@ -187,9 +172,10 @@ const xlsx = (rows: Row[]) => {
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
 };
 
-async function upload(rows: Row[], fileName: string) {
+/** Загрузка КС-2 сразу с объектом — как на экране разметки. */
+async function upload(rows: Row[], fileName: string, objectId: string) {
   const form = new FormData();
-  form.append('payload', JSON.stringify({ sheetName: 'КС-2' }));
+  form.append('payload', JSON.stringify({ sheetName: 'КС-2', objectId }));
   form.append('file', new Blob([new Uint8Array(xlsx(rows))]), fileName);
   return call('POST', '/imports', form);
 }
@@ -214,47 +200,54 @@ for (const [source, place] of [
   ['Фойе', 'фойе'],
   ['Отмостка', 'отмостки'],
   ['Пол', 'спортивного зала'],
+  ['Групповая комната', 'групповой комнаты'],
+  ['Санузел', 'санузла'],
 ])
   await call('POST', '/place-rules', { source, place });
+// Связи для п.7 ищут работу по полному наименованию (или шифру), не по началу строки.
+// Последние три — для КС-2 из тестового пакета (test-pack.ts)
 for (const [from, to] of [
-  ['Разборка обрешётки', 'Устройство обрешётки сплошной из досок'],
-  ['Устройство обрешётки', 'Устройство кровель из металлочерепицы'],
-  ['Утепление фасадов', 'Устройство вентилируемого фасада'],
-  ['Штукатурка поверхностей стен', 'Окраска стен водно-дисперсионными составами'],
-  ['Устройство стяжек', 'Устройство покрытий из линолеума'],
-  ['Прокладка гофрированных ПВХ-труб', 'Затягивание провода в проложенные трубы'],
+  ['Разборка обрешётки из брусков с прозорами', 'Устройство обрешётки сплошной из досок'],
+  ['Устройство обрешётки сплошной из досок', 'Устройство кровель из металлочерепицы'],
+  [
+    'Утепление фасадов плитами из минеральной ваты',
+    'Устройство вентилируемого фасада с облицовкой керамогранитом',
+  ],
+  ['Штукатурка поверхностей стен гипсовыми смесями', 'Окраска стен водно-дисперсионными составами'],
+  ['Устройство стяжек цементных толщиной 20 мм', 'Устройство покрытий из линолеума на клею'],
+  ['Прокладка гофрированных ПВХ-труб по стенам', 'Затягивание провода в проложенные трубы'],
   ['Демонтаж асфальтобетонной отмостки', 'Планировка участка вручную'],
-  ['Планировка участка', 'Устройство отмостки из бетона'],
+  ['Планировка участка вручную', 'Устройство отмостки из бетона толщиной 100 мм'],
+  [
+    'Устройство пароизоляции прокладочной в один слой',
+    'Утепление покрытий плитами из минеральной ваты',
+  ],
+  [
+    'Утепление покрытий плитами из минеральной ваты',
+    'Устройство выравнивающих стяжек цементно-песчаных толщиной 15 мм',
+  ],
+  [
+    'Устройство выравнивающих стяжек цементно-песчаных толщиной 15 мм',
+    'Устройство кровель плоских из наплавляемых материалов в два слоя',
+  ],
 ])
   await call('POST', '/work-links', { field: 'name', from, to });
 
-// Организации
-const org = (name: string, kind: string, address: string, extra: object = {}) =>
-  call('POST', '/organizations', { name, kind, inn: inn(), ogrn: ogrn(), address, ...extra });
-const customer = await org(
-  'ГКУ «Управление капитального строительства Лугового района»',
-  'customer',
-  'Республика Татарстан, с. Луговое, ул. Центральная, д. 12',
-);
-const schoolCustomer = await org(
-  'ГБУ «Дирекция по строительству социальных объектов»',
-  'customer',
-  'г. Казань, ул. Строителей, д. 41',
-);
-const general = await org(
-  'ООО «СтройРесурс-Групп»',
-  'general_contractor',
-  'г. Казань, ул. Техническая, д. 7, оф. 210',
-  { sro: 'СРО-С-268-01042019, рег. № 1184', phone: '+7 843 200-14-15' },
-);
-const contractor = await org(
-  'ООО «Монтажник-16»',
-  'contractor',
-  'г. Набережные Челны, пр. Мира, д. 55',
-  { sro: 'СРО-С-112-24122009, рег. № 482' },
-);
-const designer = await org('ООО «Проект-Плюс»', 'designer', 'г. Казань, ул. Пушкина, д. 3');
-await org('ООО «Кровельный центр»', 'other', 'г. Зеленодольск, ул. Заводская, д. 9');
+// Организации — реквизиты общие с тестовым пакетом (demo-world.ts)
+const orgIds = new Map<string, string>();
+for (const { key, ...org } of DEMO_ORGS) {
+  const created = await call('POST', '/organizations', org);
+  orgIds.set(key, created.id);
+}
+const orgId = (key: string) => {
+  demoOrgByKey(key);
+  return { id: orgIds.get(key) as string };
+};
+const customer = orgId('customer');
+const schoolCustomer = orgId('schoolCustomer');
+const general = orgId('general');
+const contractor = orgId('contractor');
+const designer = orgId('designer');
 
 // Представители и их приказы
 const rep = async (
@@ -327,6 +320,13 @@ const school = await call('POST', '/objects', {
   generalContractorId: general.id,
   contractorId: contractor.id,
 });
+await call('PUT', `/objects/${school.id}/representatives`, {
+  assignments: [
+    { role: 'builder', representativeId: builder.id },
+    { role: 'builder_control', representativeId: builderControl.id },
+    { role: 'contractor', representativeId: foreman.id },
+  ],
+});
 await call('POST', '/objects', {
   name: 'Ремонт фельдшерско-акушерского пункта, д. Каменка',
   institutionType: 'ГКУ',
@@ -334,7 +334,7 @@ await call('POST', '/objects', {
   contractorId: contractor.id,
 });
 
-// Документы качества — до сборки актов, чтобы подставились в п.3
+// Документы качества: в п.3 их подставляет applyQuality после сборки актов
 const quality = (
   name: string,
   keywords: string[],
@@ -360,7 +360,7 @@ await quality(
 );
 await quality(
   'Плиты минераловатные «ТеплоФас 135»',
-  ['минераловатные'],
+  ['теплофас'],
   'certificate',
   'РОСС RU.НВ29.Н00771',
   '2027-03-01',
@@ -388,19 +388,40 @@ await quality(
 );
 await quality('Смесь бетонная B15', ['бетонная'], 'passport', '418', '2026-06-30');
 
+/** «Качества» → «Применить к актам»: подставить документ, если кандидат один. */
+async function applyQuality(importId: string) {
+  const report = await call<{ materials: { name: string; candidates: { id: string }[] }[] }>(
+    'GET',
+    `/imports/${importId}/quality`,
+  );
+  const items = report.materials
+    .filter((m) => m.candidates.length === 1)
+    .map((m) => ({ name: m.name, documentId: m.candidates[0].id }));
+  if (items.length) await call('POST', `/imports/${importId}/quality/apply`, { items });
+}
+
 // Импорт КС-2 и акты
-const dkImport = await upload(KS2_ROWS, 'КС-2 №3 ДК с. Луговое, март 2026.xlsx');
-await call('PATCH', `/imports/${dkImport.id}/object`, { objectId: dk.id });
+const dkImport = await upload(KS2_ROWS, 'КС-2 №3 ДК с. Луговое, март 2026.xlsx', dk.id);
 await call('GET', `/imports/${dkImport.id}/acts`);
 await call('POST', `/imports/${dkImport.id}/acts/dates`, {
   mode: 'mon-fri',
   perDay: 2,
   startDate: '2026-03-02',
 });
+await applyQuality(dkImport.id);
 
-const schoolImport = await upload(SCHOOL_ROWS, 'КС-2 №1 Школа Сосновый Бор, апрель 2026.xlsx');
-await call('PATCH', `/imports/${schoolImport.id}/object`, { objectId: school.id });
+const schoolImport = await upload(
+  SCHOOL_ROWS,
+  'КС-2 №1 Школа Сосновый Бор, апрель 2026.xlsx',
+  school.id,
+);
 await call('GET', `/imports/${schoolImport.id}/acts`);
+await call('POST', `/imports/${schoolImport.id}/acts/dates`, {
+  mode: 'mon-fri',
+  perDay: 1,
+  startDate: '2026-04-01',
+});
+await applyQuality(schoolImport.id);
 
 // База «Трансмет»: два квартала с отличиями
 const works = (q4: boolean) => [
@@ -426,8 +447,8 @@ const works = (q4: boolean) => [
     ? [{ code: '15-01-090-01', name: 'Монтаж навесного вентилируемого фасада', unit: 'м2' }]
     : []),
 ];
-await call('POST', '/reference-works/import', { quarter: '3 кв. 2026', rows: works(false) });
-await call('POST', '/reference-works/import', { quarter: '4 кв. 2026', rows: works(true) });
+await call('POST', '/reference-works/import', { quarter: '2026-Q3', rows: works(false) });
+await call('POST', '/reference-works/import', { quarter: '2026-Q4', rows: works(true) });
 
 // Шаблон АОСР
 const template = readFileSync(resolve(import.meta.dirname, '../templates/aosr.docx'));

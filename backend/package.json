@@ -16,6 +16,7 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "diff:acts": "tsx scripts/diff-autofill.ts",
     "demo:fill": "tsx scripts/demo-data.ts",
+    "demo:pack": "tsx scripts/test-pack.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
