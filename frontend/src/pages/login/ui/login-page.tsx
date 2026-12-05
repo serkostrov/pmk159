@@ -51,8 +51,8 @@ export function LoginPage() {
           <ThemeToggle />
         </div>
         <div className="w-full max-w-[420px]">
-          <Logo subtitle={false} className="mb-10 lg:hidden" />
-          <h2 className="text-xl font-semibold tracking-tight">Вход в ИД-Мастер</h2>
+          <Logo className="mb-10 lg:hidden" />
+          <h2 className="text-xl font-semibold tracking-tight">Вход в АИД</h2>
           <p className="mt-1.5 mb-8 text-sm text-muted-foreground">
             Учётную запись выдаёт администратор
           </p>

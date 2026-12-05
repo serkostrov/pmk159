@@ -98,9 +98,9 @@ export function ActPage() {
   }, [actId]);
 
   useEffect(() => {
-    if (act) document.title = `Акт №${act.number} — ИД-Мастер`;
+    if (act) document.title = `Акт №${act.number} — АИД`;
     return () => {
-      document.title = 'ИД-Мастер';
+      document.title = 'АИД';
     };
   }, [act]);
 
@@ -147,9 +147,7 @@ export function ActPage() {
     const subject = encodeURIComponent(
       `${title} — ${act.objectName ?? 'исполнительная документация'}`,
     );
-    const body = encodeURIComponent(
-      `${title}: ${act.works}\n\nСсылка в ИД-Мастер: ${location.href}`,
-    );
+    const body = encodeURIComponent(`${title}: ${act.works}\n\nСсылка в АИД: ${location.href}`);
     window.location.href = `mailto:?subject=${subject}&body=${body}`;
     toast.info(`Файл «${file.name}» скачан — приложите его к письму`);
   };

@@ -149,7 +149,7 @@ export function AppLayout() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <header className="flex shrink-0 items-center gap-1 border-b bg-sidebar px-4 py-2 md:hidden">
           <Link to="/" aria-label="На главную" className="mr-auto rounded-md">
-            <Logo subtitle={false} className="[&_svg]:size-7" />
+            <Logo size={44} />
           </Link>
           <ThemeToggle />
           <Button

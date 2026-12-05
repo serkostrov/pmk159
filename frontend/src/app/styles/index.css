@@ -77,9 +77,10 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Палитра — в стиле иллюстрации входа и знака: холодный светло-серый фон, над ним белые
+/* Палитра — по знаку АИД: холодный светло-серый фон, над ним белые
    «листы» с мягкой глубокой тенью; графитовый текст и графитовые основные кнопки.
-   Изумрудный — только акцент (знак, фокус, отметки, прогресс, успех), а не заливка всего подряд.
+   Синий из пламени знака — только акцент (фокус, отметки, прогресс, первые буквы названия),
+   а не заливка всего подряд. Успех остаётся зелёным.
    Статусы — парами «насыщенный цвет + бледный фон»: успех, предупреждение, подсказка, ошибка.
    Подсветка подставленных полей АОСР — --highlight. */
 :root {
@@ -89,14 +90,14 @@
   --card-foreground: #1c252e;
   --popover: #ffffff;
   --popover-foreground: #1c252e;
-  --primary: #00a76f;
+  --primary: #1d5fd6;
   --primary-foreground: #ffffff;
-  /* Изумрудный градиент — как у знака и стрелки на иллюстрации */
-  --primary-from: #00c482;
-  --primary-to: #007867;
+  /* Синий градиент — из пламени знака */
+  --primary-from: #3b82f6;
+  --primary-to: #1a4fb4;
   /* Бледный акцент: выбранная строка, мягкий бейдж */
-  --primary-soft: #e3f6ee;
-  --primary-soft-foreground: #007867;
+  --primary-soft: #e6efff;
+  --primary-soft-foreground: #1a4fb4;
   --secondary: #eef1f4;
   --secondary-foreground: #1c252e;
   --muted: #eef1f4;
@@ -110,22 +111,23 @@
   --success-soft: #dcf6e3;
   --warning: #b76e00;
   --warning-soft: #fff1d0;
-  --info: #0b6fd6;
-  --info-soft: #e1efff;
+  /* Подсказка — бирюзовая, чтобы не сливаться с синим акцентом */
+  --info: #0a7ea4;
+  --info-soft: #dff4fb;
   --violet: #7635dc;
   --violet-soft: #efe6ff;
   --border: #e4e8ec;
   --input: #d6dde4;
-  --ring: #00a76f;
-  --progress: #00a76f;
+  --ring: #1d5fd6;
+  --progress: #1d5fd6;
   --highlight: #ffeaa8;
   /* Типы строк сметы при разметке */
   --row-section: #efe6ff;
   --row-section-foreground: #5a24b4;
   --row-material: #dcf6e3;
   --row-correction: #fff1d0;
-  --chart-1: #00a76f;
-  --chart-2: #0b6fd6;
+  --chart-1: #1d5fd6;
+  --chart-2: #00a76f;
   --chart-3: #8e33ff;
   --chart-4: #ffab00;
   --chart-5: #ff5630;
@@ -140,12 +142,12 @@
   /* Меню — белый лист слева от серого полотна */
   --sidebar: #ffffff;
   --sidebar-foreground: #637381;
-  --sidebar-primary: #00a76f;
+  --sidebar-primary: #1d5fd6;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #eef1f4;
   --sidebar-accent-foreground: #1c252e;
   --sidebar-border: #e4e8ec;
-  --sidebar-ring: #00a76f;
+  --sidebar-ring: #1d5fd6;
 }
 
 .dark {
@@ -155,12 +157,12 @@
   --card-foreground: #f4f6f8;
   --popover: #1f2832;
   --popover-foreground: #f4f6f8;
-  --primary: #3fd38f;
-  --primary-foreground: #00302a;
-  --primary-from: #3fd38f;
-  --primary-to: #00a76f;
-  --primary-soft: #0f3a30;
-  --primary-soft-foreground: #9ff0c6;
+  --primary: #6aa8ff;
+  --primary-foreground: #06213f;
+  --primary-from: #8cc0ff;
+  --primary-to: #4b8dff;
+  --primary-soft: #102c52;
+  --primary-soft-foreground: #a8d4ff;
   --secondary: #26303b;
   --secondary-foreground: #f4f6f8;
   --muted: #232c36;
@@ -173,21 +175,21 @@
   --success-soft: #133a28;
   --warning: #ffcd5c;
   --warning-soft: #3d2f0c;
-  --info: #7cb9ff;
-  --info-soft: #102f52;
+  --info: #5fd4e8;
+  --info-soft: #0c3640;
   --violet: #c39cff;
   --violet-soft: #2e2050;
   --border: #2a3540;
   --input: #3a4654;
-  --ring: #3fd38f;
-  --progress: #3fd38f;
+  --ring: #6aa8ff;
+  --progress: #6aa8ff;
   --highlight: #4d3f10;
   --row-section: #2e2050;
   --row-section-foreground: #c9b0ff;
   --row-material: #133a28;
   --row-correction: #3d2f0c;
-  --chart-1: #3fd38f;
-  --chart-2: #7cb9ff;
+  --chart-1: #6aa8ff;
+  --chart-2: #3fd38f;
   --chart-3: #c684ff;
   --chart-4: #ffd666;
   --chart-5: #ffac82;
@@ -197,12 +199,12 @@
   --button-shadow: 0 1px 1px 0 rgb(0 0 0 / 0.3), 0 6px 14px -6px rgb(0 0 0 / 0.6);
   --sidebar: #151c23;
   --sidebar-foreground: #919eab;
-  --sidebar-primary: #3fd38f;
-  --sidebar-primary-foreground: #00302a;
+  --sidebar-primary: #6aa8ff;
+  --sidebar-primary-foreground: #06213f;
   --sidebar-accent: #26303b;
   --sidebar-accent-foreground: #f4f6f8;
   --sidebar-border: #2a3540;
-  --sidebar-ring: #3fd38f;
+  --sidebar-ring: #6aa8ff;
 }
 
 @layer base {

@@ -35,7 +35,7 @@ export class MergeExcelService {
     );
 
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'ИД-Мастер';
+    wb.creator = 'АИД';
     wb.created = new Date();
     const ws = wb.addWorksheet('работы');
     ws.columns = WIDTHS.map((width) => ({ width }));

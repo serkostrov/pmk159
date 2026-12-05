@@ -9,7 +9,7 @@ async function bootstrap() {
   const config = setupApp(app);
 
   if (config.get('SWAGGER')) {
-    const openApi = new DocumentBuilder().setTitle('ИД-Мастер API').setVersion('0.1').build();
+    const openApi = new DocumentBuilder().setTitle('АИД API').setVersion('0.1').build();
     SwaggerModule.setup('api/docs', app, () => SwaggerModule.createDocument(app, openApi), {
       jsonDocumentUrl: 'api/docs-json',
     });

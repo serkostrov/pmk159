@@ -15,7 +15,7 @@ export function MessageScreen({
 }) {
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-4 p-6 text-center">
-      <LogoMark className="size-14 opacity-90" />
+      <LogoMark className="size-[54px] opacity-90" />
       {code && (
         <div className="text-5xl font-semibold text-muted-foreground tabular-nums">{code}</div>
       )}

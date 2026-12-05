@@ -13,7 +13,7 @@ const buttonVariants = cva(
           'bg-foreground bg-[linear-gradient(180deg,rgb(255_255_255/0.14),rgb(255_255_255/0)_60%)] text-background shadow-button hover:bg-foreground/88 dark:bg-[linear-gradient(180deg,rgb(255_255_255/0),rgb(0_0_0/0.06))]',
         // Акцентная изумрудная — для редкого главного действия экрана
         brand:
-          'bg-primary bg-linear-to-b from-primary-from to-primary-to text-primary-foreground shadow-[0_1px_1px_0_rgb(0_75_80/0.3),0_8px_16px_-6px_color-mix(in_oklab,var(--primary)_70%,transparent)] hover:brightness-105',
+          'bg-primary bg-linear-to-b from-primary-from to-primary-to text-primary-foreground shadow-[0_1px_1px_0_rgb(11_26_74/0.3),0_8px_16px_-6px_color-mix(in_oklab,var(--primary)_70%,transparent)] hover:brightness-105',
         outline:
           'border-border bg-card text-foreground shadow-raised hover:bg-accent aria-expanded:bg-accent dark:border-input/70',
         secondary:

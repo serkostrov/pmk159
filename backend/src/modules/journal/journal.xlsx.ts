@@ -24,7 +24,7 @@ const style = (
 
 const workbook = () => {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'ИД-Мастер';
+  wb.creator = 'АИД';
   wb.created = new Date();
   return wb;
 };

@@ -37,7 +37,7 @@ export function ForcePasswordPage() {
   return (
     <div className="flex min-h-dvh items-center justify-center bg-background p-6">
       <div className="w-full max-w-[420px]">
-        <Logo subtitle={false} className="mb-10" />
+        <Logo className="mb-10" />
         <h2 className="text-xl font-semibold tracking-tight">Смените пароль</h2>
         <p className="mt-1.5 mb-8 text-sm text-muted-foreground">
           Пароль вам выдал администратор. Придумайте собственный, чтобы продолжить работу.

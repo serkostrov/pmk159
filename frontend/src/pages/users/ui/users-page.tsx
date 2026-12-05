@@ -79,7 +79,7 @@ export function UsersPage() {
         <div className="mr-auto min-w-0">
           <h1 className="text-2xl font-bold">Пользователи</h1>
           <p className="text-sm text-muted-foreground">
-            Кто работает в ИД-Мастере.{' '}
+            Кто работает в АИД.{' '}
             {isAdmin
               ? 'Администратор заводит записи и выдает пароли.'
               : 'Изменения доступны администратору.'}

@@ -1,39 +1,50 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="mbg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#00c482"/>
-      <stop offset="1" stop-color="#006155"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a6be0"/><stop offset="1" stop-color="#0b1a4a"/>
     </linearGradient>
-    <linearGradient id="mpaper" x1="0" y1="0" x2="0.3" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#eef3f1"/>
+    <linearGradient id="paper" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#edf3fb"/>
     </linearGradient>
-    <linearGradient id="mgloss" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
-    <filter id="mshadow" x="-30%" y="-30%" width="160%" height="170%">
-      <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#00332c" flood-opacity="0.35"/>
+    <linearGradient id="fire" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#1d5fd6"/><stop offset="0.45" stop-color="#3fc8ff"/><stop offset="1" stop-color="#a8e6ff"/>
+    </linearGradient>
+    <linearGradient id="core" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#a8e6ff"/><stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="14" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
-    <filter id="msoft" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#00332c" flood-opacity="0.35"/>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#06103a" flood-opacity="0.45"/>
+    </filter>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#06103a" flood-opacity="0.4"/>
     </filter>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#mbg)"/>
-  <path d="M112 0h288a112 112 0 0 1 112 112v60C380 230 160 160 0 250V112A112 112 0 0 1 112 0z" fill="url(#mgloss)"/>
-  <g transform="rotate(-9 256 256)">
-    <rect x="132" y="104" width="218" height="286" rx="30" fill="#ffffff" opacity="0.45"/>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <path d="M112 0h288a112 112 0 0 1 112 112v60C380 230 160 160 0 250V112A112 112 0 0 1 112 0z" fill="url(#gloss)"/>
+  <!-- пламя: языки над листом, нижняя часть уходит за лист -->
+  <g filter="url(#glow)" transform="translate(-40 6) scale(1 1.12)">
+    <path fill="url(#fire)" d="M166 250C142 206 150 168 172 128C178 160 192 176 208 172C196 126 216 86 250 44C254 92 270 118 292 126C292 102 304 84 324 66C330 104 346 124 370 128C364 112 368 96 380 84C406 136 404 200 380 250Z"/>
+    <path fill="url(#core)" d="M206 250C196 222 202 196 218 172C224 192 236 200 248 196C242 166 254 142 276 120C280 152 296 168 316 172C316 160 322 150 332 144C348 180 346 222 330 250Z"/>
   </g>
-  <g filter="url(#mshadow)">
-    <path d="M190 102h126l78 78v220a32 32 0 0 1-32 32H190a32 32 0 0 1-32-32V134a32 32 0 0 1 32-32z" transform="translate(0 14)" fill="#a9cfc4"/>
-    <path d="M190 102h126l78 78v220a32 32 0 0 1-32 32H190a32 32 0 0 1-32-32V134a32 32 0 0 1 32-32z" fill="url(#mpaper)"/>
-    <path d="M316 102v50a28 28 0 0 0 28 28h50z" fill="#c8fad6"/>
+  <g transform="translate(16 92) scale(0.8)">
+  <g filter="url(#shadow)">
+    <path d="M190 102h126l78 78v220a32 32 0 0 1-32 32H190a32 32 0 0 1-32-32V134a32 32 0 0 1 32-32z" transform="translate(0 14)" fill="#8fb0e3"/>
+    <path d="M190 102h126l78 78v220a32 32 0 0 1-32 32H190a32 32 0 0 1-32-32V134a32 32 0 0 1 32-32z" fill="url(#paper)"/>
+    <path d="M316 102v50a28 28 0 0 0 28 28h50z" fill="#bfe9ff"/>
     <rect x="196" y="214" width="120" height="20" rx="10" fill="#ffe08a"/>
-    <rect x="196" y="256" width="156" height="20" rx="10" fill="#dce5e9"/>
-    <rect x="196" y="298" width="104" height="20" rx="10" fill="#dce5e9"/>
+    <rect x="196" y="256" width="156" height="20" rx="10" fill="#dbe4f2"/>
+    <rect x="196" y="298" width="104" height="20" rx="10" fill="#dbe4f2"/>
   </g>
-  <g filter="url(#msoft)">
-    <circle cx="372" cy="380" r="74" fill="#ffffff"/>
-    <path d="m334 381 26 26 50-56" fill="none" stroke="#00a76f" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <g filter="url(#soft)">
+    <circle cx="380" cy="356" r="74" fill="#ffffff"/>
+    <path d="m342 357 26 26 50-56" fill="none" stroke="#1d5fd6" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
   </g>
 </svg>
