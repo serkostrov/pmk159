@@ -36,6 +36,7 @@ import {
   Download,
   FileText,
   LinkIcon,
+  Lock,
   Mail,
   Printer,
   Share,
@@ -234,15 +235,6 @@ export function ActPage() {
             <Printer />
             Печать
           </Button>
-          <Button
-            variant="outline"
-            onClick={downloadDraft}
-            disabled={!file}
-            title="Документ с текущими полями, без отметки «выгружен»"
-          >
-            <Download />
-            Скачать
-          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" disabled={!file}>
@@ -268,24 +260,39 @@ export function ActPage() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button
-            onClick={() => (act.exportedAt ? doExport() : setExportOpen(true))}
-            disabled={exportAct.isPending || unsaved}
-            title={
-              unsaved
-                ? 'Сначала сохраните правки: в Word уходит сохранённый акт'
+          {/* Черновик и выгрузка рядом: один и тот же Word, разница — блокируется ли акт */}
+          <div className="flex items-center gap-2">
+            {/* Выгруженный акт уже не правится — черновик совпал бы с итоговым */}
+            {!act.exportedAt && (
+              <Button
+                variant="outline"
+                onClick={downloadDraft}
+                disabled={!file}
+                title="Word с текущими полями, даже несохранёнными. Акт не блокируется"
+              >
+                <Download />
+                Скачать черновик
+              </Button>
+            )}
+            <Button
+              onClick={() => (act.exportedAt ? doExport() : setExportOpen(true))}
+              disabled={exportAct.isPending || unsaved}
+              title={
+                unsaved
+                  ? 'Сначала сохраните правки: в Word уходит сохранённый акт'
+                  : act.exportedAt
+                    ? 'Скачать выгруженный акт ещё раз'
+                    : 'Итоговый документ: после выгрузки акт блокируется — править, удалять и объединять нельзя'
+              }
+            >
+              {act.exportedAt ? <FileText /> : <Lock />}
+              {exportAct.isPending
+                ? 'Собираем…'
                 : act.exportedAt
-                  ? 'Скачать выгруженный акт ещё раз'
-                  : 'Итоговый документ: после выгрузки правки акта блокируются'
-            }
-          >
-            <FileText />
-            {exportAct.isPending
-              ? 'Собираем…'
-              : act.exportedAt
-                ? 'Скачать Word'
-                : 'Выгрузить в Word'}
-          </Button>
+                  ? 'Скачать Word'
+                  : 'Выгрузить в Word'}
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -335,7 +342,7 @@ export function ActPage() {
             <AlertDialogTitle>Выгрузить акт №{act.number} в Word?</AlertDialogTitle>
             <AlertDialogDescription>
               Скачается итоговый документ, а акт отметится выгруженным: правки, удаление и
-              объединение заблокируются. Для проверки без блокировки — «Скачать».
+              объединение заблокируются. Для проверки без блокировки — «Скачать черновик».
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

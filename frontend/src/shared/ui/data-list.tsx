@@ -45,9 +45,9 @@ type Props<T> = {
   onRowClick?: (row: T) => void;
   /**
    * Строка — ссылка: открывается кликом, колесиком или Ctrl/Cmd-кликом в новой вкладке,
-   * в контекстном меню есть «Открыть в новой вкладке».
+   * в контекстном меню есть «Открыть в новой вкладке». null — у этой строки ссылки нет.
    */
-  rowHref?: (row: T) => string;
+  rowHref?: (row: T) => string | null;
   /** Подпись ссылки строки для экранного диктора */
   rowLabel?: (row: T) => string;
   empty?: ReactNode;
@@ -170,14 +170,17 @@ export function DataList<T>({
   const body = by('body');
   const meta = by('meta');
   // Ссылка растянута на всю строку поверх ячеек; ячейки с кнопками — над ней
-  const rowLink = (row: T) =>
-    rowHref ? (
+  const hrefOf = (row: T) => rowHref?.(row) ?? null;
+  const rowLink = (row: T) => {
+    const href = hrefOf(row);
+    return href ? (
       <Link
-        to={rowHref(row)}
+        to={href}
         aria-label={rowLabel?.(row) ?? 'Открыть'}
         className="absolute inset-0 rounded-[inherit] outline-none focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:ring-inset"
       />
     ) : null;
+  };
   // Ссылка — в первой обычной ячейке: у «интерактивной» своё позиционирование
   const linkColumn = columns.find((c) => !c.interactive);
   const sortKeyOf = (c: DataColumn<T>) => (sort ? c.sortKey : c.sortValue ? c.key : undefined);
@@ -248,8 +251,8 @@ export function DataList<T>({
                   key={rowKey(row)}
                   data-muted={muted || undefined}
                   className={cn(
-                    rowHref && 'relative',
-                    (onRowClick || rowHref) && 'cursor-pointer',
+                    hrefOf(row) && 'relative',
+                    (onRowClick || hrefOf(row)) && 'cursor-pointer',
                     muted && 'bg-muted/60 hover:bg-muted/70',
                   )}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -259,7 +262,7 @@ export function DataList<T>({
                       key={c.key}
                       className={cn(
                         'whitespace-normal transition-opacity',
-                        rowHref && c.interactive && 'relative z-10',
+                        hrefOf(row) && c.interactive && 'relative z-10',
                         muted && !c.interactive && 'opacity-45',
                         c.className,
                       )}
@@ -345,7 +348,7 @@ export function DataList<T>({
               )}
             </Card>
           );
-          if (rowHref) {
+          if (hrefOf(row)) {
             return (
               <div
                 key={rowKey(row)}

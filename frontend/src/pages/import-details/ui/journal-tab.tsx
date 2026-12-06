@@ -120,7 +120,7 @@ export function JournalTab({ importId }: Props) {
             key: 'number',
             header: '№',
             mobile: 'aside',
-            className: 'w-12',
+            className: 'w-12 align-top',
             sortValue: (row) => row.number,
             cell: (row) => <span className="tabular-nums">{row.number}</span>,
           },
@@ -128,7 +128,7 @@ export function JournalTab({ importId }: Props) {
             key: 'date',
             header: 'Дата',
             mobile: 'meta',
-            className: 'w-32',
+            className: 'w-36 align-top',
             sortValue: (row) => row.date,
             cell: (row) => (
               <span className="whitespace-nowrap">{row.date ? row.dateLabel : 'Без даты'}</span>
@@ -138,14 +138,15 @@ export function JournalTab({ importId }: Props) {
             key: 'works',
             header: 'Наименование работ',
             mobile: 'title',
+            className: 'align-top',
             sortValue: (row) => row.works,
-            cell: (row) => <div className="max-w-md whitespace-normal">{row.works}</div>,
+            cell: (row) => <div className="whitespace-normal">{row.works}</div>,
           },
           {
             key: 'acts',
             header: 'Акты',
             mobile: 'hidden',
-            className: 'w-32',
+            className: 'w-24 align-top text-right',
             cell: (row) => (
               <span className="text-xs text-muted-foreground">
                 {row.actCount > 1

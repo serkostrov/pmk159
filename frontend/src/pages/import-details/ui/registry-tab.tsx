@@ -52,8 +52,8 @@ export function RegistryTab({ importId }: Props) {
         <div className="mr-auto min-w-0">
           <h2 className="text-lg font-semibold">Реестр ИД</h2>
           <p className="text-sm text-muted-foreground">
-            Первая строка — СРО исполнителя, дальше акты с экземплярами и листами. Даты те же, что в
-            шапке Word.
+            Опись документов для сдачи заказчику: первая строка — СРО исполнителя, дальше акты с
+            экземплярами и листами. Даты те же, что в шапке Word. Клик по акту открывает его.
           </p>
         </div>
         <Button variant="outline" onClick={save} disabled={downloading || !data.rows.length}>
@@ -104,6 +104,8 @@ export function RegistryTab({ importId }: Props) {
       <DataList
         rows={rows}
         rowKey={(row) => `${row.kind}-${row.actId ?? 'sro'}`}
+        rowHref={(row) => (row.actId ? `/imports/${importId}/acts/${row.actId}` : null)}
+        rowLabel={(row) => (row.actNumber ? `Открыть акт №${row.actNumber}` : row.name)}
         empty={
           q ? (
             <NothingFound onReset={() => setQ('')} />
@@ -129,8 +131,8 @@ export function RegistryTab({ importId }: Props) {
               <div
                 className={
                   row.kind === 'sro'
-                    ? 'max-w-2xl font-medium whitespace-normal'
-                    : 'max-w-2xl whitespace-normal'
+                    ? 'font-medium whitespace-normal'
+                    : 'whitespace-normal'
                 }
               >
                 {row.name}
