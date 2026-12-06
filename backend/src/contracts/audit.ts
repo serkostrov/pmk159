@@ -15,6 +15,8 @@ export const AUDIT_ACTIONS = {
   'auth.logout_others': { label: 'Выход на других устройствах', entity: 'auth' },
   'auth.password_change': { label: 'Смена пароля', entity: 'auth' },
   'auth.email_change': { label: 'Смена почты', entity: 'auth' },
+  'auth.password_reset_request': { label: 'Запрос сброса пароля', entity: 'auth' },
+  'auth.password_reset': { label: 'Пароль сброшен по ссылке из письма', entity: 'auth' },
   'user.create': { label: 'Создан пользователь', entity: 'user' },
   'user.update': { label: 'Изменён пользователь', entity: 'user' },
   'user.password_reset': { label: 'Новый пароль', entity: 'user' },

@@ -5,6 +5,7 @@ import { AuditInterceptor } from './common/audit/audit.interceptor.js';
 import { AuditModule } from './common/audit/audit.service.js';
 import { envSchema } from './common/config/env.js';
 import { FilesModule } from './common/files/files.service.js';
+import { MailModule } from './common/mail/mail.service.js';
 import { PrismaModule } from './common/prisma/prisma.module.js';
 import { PrismaExceptionFilter } from './common/prisma/prisma-exception.filter.js';
 import { ActsModule } from './modules/acts/acts.module.js';
@@ -26,6 +27,7 @@ import { UsersModule } from './modules/users/users.module.js';
     ConfigModule.forRoot({ isGlobal: true, validationSchema: envSchema }),
     PrismaModule,
     FilesModule,
+    MailModule,
     AuditModule,
     AuthModule,
     HealthModule,

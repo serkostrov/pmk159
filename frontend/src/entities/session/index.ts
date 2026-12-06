@@ -5,10 +5,12 @@ export {
   useChangeEmail,
   useChangePassword,
   useCurrentUser,
+  useForgotPassword,
   useIsAdmin,
   useLogin,
   useLogout,
   useLogoutOthers,
+  useResetPassword,
   useSession,
   useUpdateProfile,
 } from './api/session';

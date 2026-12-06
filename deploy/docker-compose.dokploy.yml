@@ -48,6 +48,13 @@ services:
       FILES_DIR: /data/files
       # Подсказки DaData (организации по ИНН, адреса). Пусто — подсказок нет
       DADATA_TOKEN: ${DADATA_TOKEN:-}
+      # Почта для «Забыли пароль?». Пусто — письма не уходят, пароль выдаёт администратор
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURE: ${SMTP_SECURE:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@user.ru}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       SEED_ADMIN_RESET: ${SEED_ADMIN_RESET:-false}

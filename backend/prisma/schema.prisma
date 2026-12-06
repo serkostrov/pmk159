@@ -15,27 +15,28 @@ datasource db {
 
 /// Инженер ПТО. Роли: admin и user (этап 10). Администратор дополнительно управляет пользователями.
 model User {
-  id           String    @id @default(uuid()) @db.Uuid
+  id                 String    @id @default(uuid()) @db.Uuid
   /// Почта — логин
-  email        String    @unique
-  fullName     String
-  passwordHash String
+  email              String    @unique
+  fullName           String
+  passwordHash       String
   /// admin | user. Администратор может всё, что и user, плюс управление пользователями.
-  role               Role     @default(user)
+  role               Role      @default(user)
   /// Новый/сброшенный пароль: при первом входе система требует его сменить
-  mustChangePassword Boolean  @default(false)
+  mustChangePassword Boolean   @default(false)
   /// Мягкое удаление: строка остаётся, журнал продолжает на неё ссылаться
   deletedAt          DateTime?
-  isActive           Boolean  @default(true)
+  isActive           Boolean   @default(true)
   /// Неверные пароли подряд; после серии вход блокируется на время
-  failedLogins Int       @default(0)
-  lockedUntil  DateTime?
-  lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  failedLogins       Int       @default(0)
+  lockedUntil        DateTime?
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  sessions  Session[]
-  auditLogs AuditLog[]
+  sessions       Session[]
+  passwordResets PasswordResetToken[]
+  auditLogs      AuditLog[]
 }
 
 enum Role {
@@ -81,6 +82,19 @@ model Session {
   createdAt  DateTime @default(now())
   lastSeenAt DateTime @default(now())
   expiresAt  DateTime
+
+  @@index([userId])
+}
+
+/// Ссылка «Забыли пароль?» из письма: одноразовая, живёт час. Сам токен не храним, только sha256.
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  tokenHash String    @unique
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([userId])
 }
@@ -398,13 +412,13 @@ model DocumentTemplate {
 
 /// Документ качества материала: сертификат, паспорт, декларация. PDF — на диске.
 model QualityDocument {
-  id           String   @id @default(uuid()) @db.Uuid
+  id           String    @id @default(uuid()) @db.Uuid
   name         String
   /// Ключевые слова для подбора материала; все должны встретиться
-  keywords     String[] @default([])
+  keywords     String[]  @default([])
   /// Как писать материал в п.3 акта; пусто — исходное наименование материала
   actText      String?
-  kind         String   @default("other")
+  kind         String    @default("other")
   number       String?
   documentDate DateTime? @db.Date
   validUntil   DateTime? @db.Date

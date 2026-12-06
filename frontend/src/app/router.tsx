@@ -2,7 +2,7 @@ import { type ComponentType, lazy, type ReactNode, Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { useCurrentUser } from '@/entities/session';
 import { ErrorPage } from '@/pages/error';
-import { LoginPage } from '@/pages/login';
+import { ForgotPasswordPage, LoginPage, ResetPasswordPage } from '@/pages/login';
 import { NotFoundPage } from '@/pages/not-found';
 import { PageLoader } from '@/shared/ui/page-loader';
 import { AppLayout } from './layout/app-layout';
@@ -53,6 +53,8 @@ function ForcePasswordLayout() {
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage />, errorElement: <ErrorPage /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage />, errorElement: <ErrorPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage />, errorElement: <ErrorPage /> },
   {
     element: <RequireAuth>{null}</RequireAuth>,
     errorElement: <ErrorPage />,

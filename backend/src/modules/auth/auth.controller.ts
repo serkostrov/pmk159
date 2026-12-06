@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import {
   BadRequestException,
   Body,
@@ -7,10 +8,12 @@ import {
   HttpCode,
   HttpException,
   HttpStatus,
+  Logger,
   Patch,
   Post,
   Req,
   Res,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -34,12 +37,16 @@ import {
   toSessionUser,
 } from '../../common/auth/session.service.js';
 import type { Env } from '../../common/config/env.js';
+import { MailService } from '../../common/mail/mail.service.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import {
   emailChangeSchema,
   loginSchema,
+  PASSWORD_RESET_TTL_MINUTES,
   type PasswordChange,
   passwordChangeSchema,
+  passwordForgotSchema,
+  passwordResetSchema,
   profileUpdateSchema,
   type SessionUser,
 } from '../../contracts/index.js';
@@ -53,17 +60,44 @@ const lockedMessage = (until: Date) => {
   return `Слишком много неверных паролей. Вход заблокирован ещё на ${minutes} мин.`;
 };
 
+const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+/** Письмо со ссылкой на новый пароль. */
+const resetMail = (fullName: string, email: string, link: string) => ({
+  to: email,
+  subject: 'АИД: восстановление пароля',
+  text: [
+    `Здравствуйте, ${fullName}!`,
+    '',
+    `Для ${email} запросили сброс пароля в АИД. Чтобы задать новый пароль, откройте ссылку:`,
+    link,
+    '',
+    `Ссылка действует ${PASSWORD_RESET_TTL_MINUTES} минут и срабатывает один раз.`,
+    'Если вы не запрашивали сброс, просто удалите письмо — пароль не изменится.',
+  ].join('\n'),
+  html: `<p>Здравствуйте, ${escapeHtml(fullName)}!</p>
+<p>Для ${escapeHtml(email)} запросили сброс пароля в АИД.</p>
+<p><a href="${link}">Задать новый пароль</a></p>
+<p>Ссылка действует ${PASSWORD_RESET_TTL_MINUTES} минут и срабатывает один раз.<br>
+Если вы не запрашивали сброс, просто удалите письмо — пароль не изменится.</p>`,
+});
+
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
 /** Хеш для несуществующей почты: проверка идёт столько же, сколько для настоящего. */
 const DUMMY_HASH = await hashPassword('dummy-password-for-timing');
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
     private readonly config: ConfigService<Env, true>,
     private readonly audit: AuditService,
+    private readonly mail: MailService,
   ) {}
 
   // Журнал пишется явно в обработчике (вход пишем и при ошибке), интерцептор не нужен
@@ -175,6 +209,113 @@ export class AuthController {
         userAgent: req.headers['user-agent'] ?? null,
       });
     res.clearCookie(SESSION_COOKIE, { path: '/' });
+  }
+
+  /**
+   * «Забыли пароль?»: письмо со ссылкой. Ответ одинаковый, есть такая почта или нет, —
+   * по нему нельзя перебирать, кто зарегистрирован. Прежние ссылки пользователя гаснут.
+   */
+  // Журнал пишется явно в обработчике (запрос пишем и для неизвестной почты), интерцептор не нужен
+  @NoAudit()
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('password/forgot')
+  @HttpCode(204)
+  async forgotPassword(
+    @Body({ schema: passwordForgotSchema }) body: z.output<typeof passwordForgotSchema>,
+    @Req() req: AuthedRequest,
+  ) {
+    const email = body.email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    const active = !!user && user.isActive && user.deletedAt === null;
+    await this.audit.write({
+      userId: user?.id ?? null,
+      userName: user?.fullName ?? null,
+      action: 'auth.password_reset_request',
+      entity: 'auth',
+      entityId: null,
+      summary: active
+        ? `Запрос сброса пароля: ${email}`
+        : `Запрос сброса пароля для ${user ? 'удалённого или отключённого' : 'неизвестной почты'}: ${email}`,
+      ip: req.ip ?? null,
+      userAgent: req.headers['user-agent'] ?? null,
+    });
+    if (!user || !active) return;
+
+    const token = randomBytes(32).toString('base64url');
+    await this.prisma.$transaction([
+      this.prisma.passwordResetToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      }),
+      this.prisma.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          tokenHash: sha256(token),
+          expiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MINUTES * 60_000),
+        },
+      }),
+    ]);
+    const origin = this.config.get('FRONTEND_ORIGIN', { infer: true }).replace(/\/+$/, '');
+    const link = `${origin}/reset-password?token=${token}`;
+    try {
+      await this.mail.send(resetMail(user.fullName, user.email, link));
+    } catch (error) {
+      this.logger.error(`Письмо сброса пароля не ушло: ${(error as Error).message}`);
+      throw new ServiceUnavailableException(
+        'Не удалось отправить письмо. Попробуйте позже или обратитесь к администратору',
+      );
+    }
+  }
+
+  /** Новый пароль по ссылке из письма. Ссылка гаснет, все сеансы пользователя завершаются. */
+  // Журнал пишется явно в обработчике: маршрут публичный, пользователь известен только по ссылке
+  @NoAudit()
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('password/reset')
+  @HttpCode(204)
+  async resetPassword(
+    @Body({ schema: passwordResetSchema }) body: z.output<typeof passwordResetSchema>,
+    @Req() req: AuthedRequest,
+  ) {
+    const invalid = new BadRequestException(
+      'Ссылка недействительна или устарела. Запросите новую на странице входа',
+    );
+    const row = await this.prisma.passwordResetToken.findUnique({
+      where: { tokenHash: sha256(body.token) },
+      include: { user: true },
+    });
+    const now = new Date();
+    if (!row || row.usedAt || row.expiresAt <= now) throw invalid;
+    if (!row.user.isActive || row.user.deletedAt !== null) throw invalid;
+
+    // Гасим ссылку условно: из двух одновременных запросов пройдёт один
+    const claimed = await this.prisma.passwordResetToken.updateMany({
+      where: { id: row.id, usedAt: null },
+      data: { usedAt: now },
+    });
+    if (!claimed.count) throw invalid;
+    await this.prisma.user.update({
+      where: { id: row.userId },
+      data: {
+        passwordHash: await hashPassword(body.password),
+        mustChangePassword: false,
+        failedLogins: 0,
+        lockedUntil: null,
+      },
+    });
+    await this.sessions.revokeAllForUser(row.userId);
+    await this.audit.write({
+      userId: row.userId,
+      userName: row.user.fullName,
+      action: 'auth.password_reset',
+      entity: 'auth',
+      entityId: null,
+      summary: `Пароль сброшен по ссылке из письма: ${row.user.email}`,
+      ip: req.ip ?? null,
+      userAgent: req.headers['user-agent'] ?? null,
+    });
   }
 
   @AllowWhilePasswordChange()

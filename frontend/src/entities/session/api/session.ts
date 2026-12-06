@@ -1,4 +1,4 @@
-import type { LoginInput, SessionUser } from '@contracts';
+import type { LoginInput, PasswordForgot, PasswordReset, SessionUser } from '@contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { ApiError, http } from '@/shared/api/http';
@@ -58,6 +58,22 @@ export function useLogin() {
       qc.clear();
       qc.setQueryData(sessionKey, user);
     },
+  });
+}
+
+/** «Забыли пароль?»: письмо со ссылкой. Ответ одинаковый, есть такая почта или нет. */
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: (body: PasswordForgot) =>
+      http<void>('/auth/password/forgot', { method: 'POST', body }),
+  });
+}
+
+/** Новый пароль по ссылке из письма. */
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: (body: PasswordReset) =>
+      http<void>('/auth/password/reset', { method: 'POST', body }),
   });
 }
 

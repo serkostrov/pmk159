@@ -22,6 +22,15 @@ export const envSchema = z.object({
   DADATA_TOKEN: z.string().trim().default(''),
   /** Сколько ждать ответа DaData, мс: дольше — считаем сервис недоступным */
   DADATA_TIMEOUT_MS: z.coerce.number().int().min(500).max(15_000).default(3000),
+  /** Почта для «Забыли пароль?». Пусто — письма не уходят (в разработке текст пишется в лог) */
+  SMTP_HOST: z.string().trim().default(''),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65_535).default(465),
+  /** 465 — SSL сразу (true), 587 и 25 — STARTTLS (false) */
+  SMTP_SECURE: bool('true'),
+  SMTP_USER: z.string().trim().default(''),
+  SMTP_PASS: z.string().default(''),
+  /** Отправитель: «АИД <no-reply@домен>» — домен должен совпадать с SMTP-ящиком */
+  MAIL_FROM: z.string().trim().default('АИД <no-reply@localhost>'),
 });
 
 export type Env = z.infer<typeof envSchema>;

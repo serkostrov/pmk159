@@ -49,3 +49,17 @@ export const passwordChangeSchema = z
     path: ['next'],
   });
 export type PasswordChange = z.infer<typeof passwordChangeSchema>;
+
+/** «Забыли пароль?»: письмо со ссылкой уходит, только если почта есть в системе. */
+export const passwordForgotSchema = z.object({ email: emailSchema });
+export type PasswordForgot = z.input<typeof passwordForgotSchema>;
+
+/** Новый пароль по ссылке из письма. */
+export const passwordResetSchema = z.object({
+  token: z.string().min(20).max(200),
+  password: z.string().min(8, 'Минимум 8 символов').max(200),
+});
+export type PasswordReset = z.output<typeof passwordResetSchema>;
+
+/** Сколько живёт ссылка из письма. */
+export const PASSWORD_RESET_TTL_MINUTES = 60;
