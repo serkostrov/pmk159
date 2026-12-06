@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import * as XLSX from 'xlsx';
+import { audit } from '../../common/audit/audit.context.js';
 import { contains, orderBy, pageArgs, paged, words } from '../../common/list.js';
 import { PrismaService } from '../../common/prisma/prisma.service.js';
 import type {
@@ -104,6 +105,25 @@ export class ReferenceWorksService {
       }),
     ]);
     return { quarter: body.quarter, imported: rows.length, duplicates };
+  }
+
+  /** Удалить одну работу. Акты, куда название уже подставили, не меняются. */
+  async remove(id: string): Promise<void> {
+    const row = await this.prisma.referenceWork.findUnique({ where: { id } });
+    if (!row) throw new NotFoundException('Работа не найдена');
+    await this.prisma.referenceWork.delete({ where: { id } });
+    const ctx = audit();
+    if (ctx) ctx.summary = `Трансмет ${row.quarter}: удалена работа ${row.code || row.name}`;
+  }
+
+  /** Удалить квартал целиком. Акты, куда названия уже подставили, не меняются. */
+  async removeQuarter(quarter: string | undefined): Promise<{ deleted: number }> {
+    if (!quarter?.trim()) throw new BadRequestException('Не указан квартал');
+    const { count } = await this.prisma.referenceWork.deleteMany({ where: { quarter } });
+    if (!count) throw new NotFoundException('В этом квартале нет работ');
+    const ctx = audit();
+    if (ctx) ctx.summary = `Трансмет: удалён квартал ${quarter}, работ: ${count}`;
+    return { deleted: count };
   }
 
   async export(quarter: string): Promise<{ buffer: Buffer; fileName: string }> {

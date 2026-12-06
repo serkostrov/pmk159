@@ -1,18 +1,33 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { toast } from 'sonner';
 import {
+  useDeleteReferenceQuarter,
+  useDeleteReferenceWork,
   useReferenceCompare,
   useReferenceQuarters,
   useReferenceUnits,
   useReferenceWorksPage,
 } from '@/entities/reference';
-import { apiUrl } from '@/shared/api/http';
+import { apiUrl, errorMessage } from '@/shared/api/http';
+import { plural } from '@/shared/lib/format';
 import { useListParams } from '@/shared/lib/use-list-params';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/shared/ui/alert-dialog';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card';
 import { DataList } from '@/shared/ui/data-list';
-import { Download, Plus } from '@/shared/ui/icons';
+import { Download, Plus, Trash2, Upload } from '@/shared/ui/icons';
 import { FilterSelect, ListToolbar, NothingFound } from '@/shared/ui/list-toolbar';
 import { SimpleSelect } from '@/shared/ui/simple-select';
 
@@ -41,6 +56,25 @@ export function ReferencePage() {
   const [from, setFrom] = useState<string | null>(null);
   const [to, setTo] = useState<string | null>(null);
   const compare = useReferenceCompare(from, to);
+  const removeWork = useDeleteReferenceWork();
+  const removeQuarter = useDeleteReferenceQuarter();
+  const quarterCount = quarters.data?.find((row) => row.quarter === quarter)?.count ?? 0;
+
+  const deleteQuarter = () => {
+    if (!quarter) return;
+    removeQuarter.mutate(quarter, {
+      onSuccess: ({ deleted }) => {
+        toast.success(
+          `Квартал ${quarter} удалён: ${deleted} ${plural(deleted, 'работа', 'работы', 'работ')}`,
+        );
+        // Выбор сбрасываем — откроется последний оставшийся квартал
+        setQuarter(null);
+        setFrom(null);
+        setTo(null);
+      },
+      onError: (error) => toast.error(errorMessage(error)),
+    });
+  };
 
   const options = (quarters.data ?? []).map((row) => ({
     value: row.quarter,
@@ -82,6 +116,45 @@ export function ReferencePage() {
                 Excel
               </a>
             </Button>
+          )}
+          {quarter && (
+            <Button variant="outline" asChild>
+              <Link
+                to={`/reference/import?quarter=${encodeURIComponent(quarter)}`}
+                title="Загрузить исправленный файл вместо этого квартала"
+              >
+                <Upload />
+                Заменить
+              </Link>
+            </Button>
+          )}
+          {quarter && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" disabled={removeQuarter.isPending}>
+                  <Trash2 />
+                  Удалить квартал
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Удалить квартал {quarter}?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Из справочника удалятся {quarterCount}{' '}
+                    {plural(quarterCount, 'работа', 'работы', 'работ')}, вернуть их можно только
+                    повторным импортом. Акты, куда названия уже подставлены, не изменятся. Чтобы
+                    заменить квартал исправленным файлом, удалять не обязательно: импорт того же
+                    квартала заменяет его целиком.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Отмена</AlertDialogCancel>
+                  <AlertDialogAction variant="danger" onClick={deleteQuarter}>
+                    Удалить квартал
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
         </div>
 
@@ -150,6 +223,30 @@ export function ReferencePage() {
                 sortKey: 'unit',
                 className: 'w-28',
                 cell: (row) => row.unit || '—',
+              },
+              {
+                key: 'actions',
+                header: '',
+                mobile: 'aside',
+                interactive: true,
+                className: 'w-12',
+                cell: (row) => (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    title="Удалить работу"
+                    aria-label={`Удалить работу ${row.code || row.name}`}
+                    disabled={removeWork.isPending && removeWork.variables === row.id}
+                    onClick={() =>
+                      removeWork.mutate(row.id, {
+                        onSuccess: () => toast.success('Работа удалена из квартала'),
+                        onError: (error) => toast.error(errorMessage(error)),
+                      })
+                    }
+                  >
+                    <Trash2 />
+                  </Button>
+                ),
               },
             ]}
           />

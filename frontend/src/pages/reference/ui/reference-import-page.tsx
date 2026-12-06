@@ -1,9 +1,9 @@
 import type { ReferenceWorkInput } from '@contracts';
 import { cellText, columnLetter, type Grid, pickSheet, readWorkbook, type Workbook } from '@core';
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { useImportReference } from '@/entities/reference';
+import { useImportReference, useReferenceQuarters } from '@/entities/reference';
 import { FileDropzone } from '@/features/import-file';
 import { errorMessage } from '@/shared/api/http';
 import { filterByQuery } from '@/shared/lib/search';
@@ -57,6 +57,10 @@ export function ReferenceImportPage() {
   const [q, setQ] = useState('');
   const navigate = useNavigate();
   const importWorks = useImportReference();
+  const quarters = useReferenceQuarters();
+  // «Заменить» со страницы базы приходит с кварталом в адресе
+  const [params] = useSearchParams();
+  const replacing = params.get('quarter');
   const [loaded, setLoaded] = useState<{
     file: File;
     workbook: Workbook;
@@ -64,7 +68,8 @@ export function ReferenceImportPage() {
   } | null>(null);
   const [headerRow, setHeaderRow] = useState(1);
   const [mapping, setMapping] = useState<Mapping>({});
-  const [quarter, setQuarter] = useState(currentQuarter);
+  const [quarter, setQuarter] = useState(() => replacing || currentQuarter());
+  const existing = quarters.data?.find((row) => row.quarter === quarter.trim());
 
   const grid = useMemo(
     () => loaded?.workbook.sheets.find((sheet) => sheet.sheet === loaded.sheetName) ?? null,
@@ -134,7 +139,7 @@ export function ReferenceImportPage() {
           toast.success(
             `Импортировано ${result.imported} работ${result.duplicates ? `, дублей ${result.duplicates}` : ''}`,
           );
-          navigate('/reference');
+          navigate(`/reference?quarter=${encodeURIComponent(result.quarter)}`);
         },
         onError: (error) => toast.error(errorMessage(error)),
       },
@@ -150,9 +155,13 @@ export function ReferenceImportPage() {
           </Link>
         </Button>
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold">Импорт Трансмет</h1>
+          <h1 className="text-2xl font-bold">
+            {replacing ? `Замена квартала ${replacing}` : 'Импорт Трансмет'}
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Код, наименование и единица. Квартал заменяется целиком.
+            {replacing
+              ? 'Загрузите исправленный файл: старые работы квартала заменятся новыми целиком.'
+              : 'Код, наименование и единица. Квартал заменяется целиком.'}
           </p>
         </div>
       </div>
@@ -160,7 +169,11 @@ export function ReferenceImportPage() {
       {!loaded ? (
         <Card>
           <CardContent className="pt-6">
-            <FileDropzone onFile={openFile} hint="База «Трансмет» в Excel (.xlsx, .xls)." />
+            <FileDropzone
+              onFile={openFile}
+              title="Перетащите файл базы «Трансмет» сюда"
+              hint="Или нажмите, чтобы выбрать Excel (.xlsx, .xls)."
+            />
           </CardContent>
         </Card>
       ) : (
@@ -202,6 +215,11 @@ export function ReferenceImportPage() {
                     onChange={(e) => setQuarter(e.target.value)}
                     placeholder="2025-Q3"
                   />
+                  {existing && (
+                    <p className="text-xs text-warning">
+                      Квартал уже загружен ({existing.count}): его работы заменятся этим файлом
+                    </p>
+                  )}
                 </Field>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">

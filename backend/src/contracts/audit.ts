@@ -84,6 +84,8 @@ export const AUDIT_ACTIONS = {
   'template.delete': { label: 'Удалён шаблон', entity: 'template' },
 
   'reference.import': { label: 'Импорт Трансмета', entity: 'reference' },
+  'reference.delete': { label: 'Удалена работа Трансмета', entity: 'reference' },
+  'reference.deleteQuarter': { label: 'Удалён квартал Трансмета', entity: 'reference' },
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

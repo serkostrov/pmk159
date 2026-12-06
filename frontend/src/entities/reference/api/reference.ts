@@ -35,6 +35,24 @@ export function useImportReference() {
   });
 }
 
+/** Одна работа квартала. */
+export function useDeleteReferenceWork() {
+  return useMutation({
+    mutationFn: (id: string) => http<void>(`/reference-works/${id}`, { method: 'DELETE' }),
+  });
+}
+
+/** Квартал целиком. */
+export function useDeleteReferenceQuarter() {
+  return useMutation({
+    mutationFn: (quarter: string) =>
+      http<{ deleted: number }>('/reference-works/quarter', {
+        method: 'DELETE',
+        query: { quarter },
+      }),
+  });
+}
+
 export function useReferenceCompare(from: string | null, to: string | null) {
   return useQuery({
     queryKey: [...referenceKey, 'compare', from, to],

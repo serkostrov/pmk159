@@ -130,9 +130,7 @@ export function RegistryTab({ importId }: Props) {
             cell: (row) => (
               <div
                 className={
-                  row.kind === 'sro'
-                    ? 'font-medium whitespace-normal'
-                    : 'whitespace-normal'
+                  row.kind === 'sro' ? 'font-medium whitespace-normal' : 'whitespace-normal'
                 }
               >
                 {row.name}

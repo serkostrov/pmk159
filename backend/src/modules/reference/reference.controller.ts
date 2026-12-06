@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Param, Post, Query, Res, StreamableFile } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { z } from 'zod';
@@ -56,6 +67,21 @@ export class ReferenceWorksController {
     body: z.output<typeof referenceImportSchema>,
   ): Promise<ReferenceImportResult> {
     return this.works.import(body);
+  }
+
+  /** Квартал целиком: загрузили не тот файл или не тот квартал. */
+  @Audit('reference.deleteQuarter', { id: false })
+  @Delete('quarter')
+  deleteQuarter(@Query('quarter') quarter: string): Promise<{ deleted: number }> {
+    return this.works.removeQuarter(quarter);
+  }
+
+  /** Одна работа квартала. */
+  @Audit('reference.delete')
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Param('id', { schema: idSchema }) id: string): Promise<void> {
+    await this.works.remove(id);
   }
 
   @Get('export')

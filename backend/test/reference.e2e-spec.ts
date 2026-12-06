@@ -107,4 +107,29 @@ describe('Трансмет: кварталы и подсказки п.1 (e2e)', 
     expect(item.candidates[0].name).toBe('Устройство стяжки пола');
     expect(item.candidates[0].suggestedWorks).toContain('10м2');
   });
+
+  it('удаляет одну работу и квартал целиком', async () => {
+    const { agent } = await signIn(app);
+    const q4 = await agent.get('/api/reference-works?quarter=2025-Q4').expect(200);
+    const target = q4.body.find((row: { code: string }) => row.code === '09-01-001-01');
+    await agent.delete(`/api/reference-works/${target.id}`).expect(204);
+    await agent.delete(`/api/reference-works/${target.id}`).expect(404);
+    const after = await agent.get('/api/reference-works?quarter=2025-Q4').expect(200);
+    expect(after.body).toHaveLength(2);
+
+    const removed = await agent.delete('/api/reference-works/quarter?quarter=2025-Q3').expect(200);
+    expect(removed.body.deleted).toBe(2);
+    await agent.delete('/api/reference-works/quarter?quarter=2025-Q3').expect(404);
+    const quarters = await agent.get('/api/reference-works/quarters').expect(200);
+    expect(quarters.body.map((row: { quarter: string }) => row.quarter)).toEqual(['2025-Q4']);
+
+    const log = await prisma.auditLog.findMany({
+      where: { action: { in: ['reference.delete', 'reference.deleteQuarter'] } },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(log.map((row) => row.summary)).toEqual([
+      'Трансмет 2025-Q4: удалена работа 09-01-001-01',
+      'Трансмет: удалён квартал 2025-Q3, работ: 2',
+    ]);
+  });
 });
